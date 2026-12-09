@@ -29,7 +29,9 @@ function lockAllBooks(reason) {
 
 	names.forEach(function (name) { relockBook(name, { silent: true }); });
 
-	var because = reason === 'system' ? 'the computer was locked or went to sleep' : 'inactivity';
+	var because = reason === 'system' ? 'the computer was locked or went to sleep'
+		: reason === 'tray' ? 'from the tray menu'
+		: 'inactivity';
 	showToast((names.length === 1 ? '"' + names[0] + '" was' : names.length + ' books were') + ' locked (' + because + ')');
 
 	return names.length;

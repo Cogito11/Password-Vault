@@ -124,11 +124,17 @@ function attrValueFromButton(btn) {
 	return attr ? String(attr.val == null ? '' : attr.val) : '';
 }
 
+// The tray popup may be showing results from what is being locked or closed
+function notifyVaultCleared() {
+	if (window.electronAPI && window.electronAPI.notifyVaultCleared) window.electronAPI.notifyVaultCleared();
+}
+
 // Removes everything decrypted from the page: the list of entries, the search
 // box, and anything half-typed in the add / edit dialogs. Used when a book is
 // locked, deleted or ejected so locking really does take the data off the screen
 // (and out of the page's memory), not just hide the panel.
 function clearDecryptedView() {
+	notifyVaultCleared();
 	clearTimeout(searchDebounceTimer);
 	renderedEntries = [];
 	pwList.innerHTML = '';

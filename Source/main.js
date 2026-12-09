@@ -1,8 +1,10 @@
-const { app, BrowserWindow, ipcMain, dialog, session, clipboard, powerMonitor } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, session, clipboard, powerMonitor, Tray, Menu, screen } = require('electron');
+const { execFile } = require('child_process');
 const fs   = require('fs');
 const path = require('path');
 const { writeFileAtomic } = require('./fs-atomic');
 const { createUpdater, registerUpdaterIpc } = require('./updater');
+const { createTrayController } = require('./tray');
 
 const configPath = path.join(app.getPath('userData'), 'vault-config.json');
 
@@ -55,6 +57,7 @@ function isIgnoredFolder(name) {
 }
 
 let mainWindow = null;
+let trayController = null;
 
 // ── Single instance ─────────────────────────────────────────────────
 // Only one copy of the app may run at a time. Two windows open on the same vault
@@ -116,6 +119,7 @@ function scheduleClipboardClear(text, seconds) {
 // Tell the page the computer was locked or is going to sleep (it decides what to do)
 function notifySystemLock(reason) {
   runClipboardClear(); // leaving the computer: don't leave a copied password behind
+  if (trayController) trayController.hidePopup();
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('system-lock', reason);
 }
 
@@ -130,6 +134,32 @@ function setupUpdater() {
     log: (...args) => console.error('[updater]', ...args),
   });
   registerUpdaterIpc({ ipcMain, updater });
+}
+
+// Tray icon, "close to tray" and the quick search popup (see tray.js)
+function setupTray() {
+  trayController = createTrayController({
+    app,
+    Tray,
+    Menu,
+    BrowserWindow,
+    ipcMain,
+    screen,
+    execFile,
+    getMainWindow: () => mainWindow,
+    getConfig,
+    setConfig,
+    copyValue: (text, clearAfterSeconds) => {
+      clipboard.writeText(text);
+      if (clearAfterSeconds) scheduleClipboardClear(text, clearAfterSeconds);
+    },
+    // A PNG on both platforms, which reads reliably from inside app.asar
+    iconPath: path.join(__dirname, 'PasswordVault/assets/logos/icons/32x32.png'),
+    popupFile: path.join(__dirname, 'PasswordVault/popup.html'),
+    popupPreload: path.join(__dirname, 'popup-preload.js'),
+    log: (...args) => console.error('[tray]', ...args),
+  });
+  trayController.start();
 }
 
 function createWindow() {
@@ -156,6 +186,7 @@ function createWindow() {
 
   mainWindow = win;
   win.on('closed', () => { if (mainWindow === win) mainWindow = null; });
+  trayController.attachMainWindow(win);
 
   win.once('ready-to-show', () => {
     win.show();
@@ -268,6 +299,7 @@ app.whenReady().then(() => {
     return txtFiles;
   });
   
+  setupTray();
   createWindow();
 });
 

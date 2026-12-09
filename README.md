@@ -23,6 +23,7 @@ Your passwords live in files on your own computer, so there is no account, no cl
 - **Lock automatically** (optional) when you're idle, or when the computer locks or goes to sleep.
 - **Clear the clipboard** (optional) a few seconds after you copy something.
 - **Pick a theme** from six.
+- **Search from the system tray** (Windows and Linux) and copy any field without opening the app.
 
 ## Getting started
 
@@ -31,6 +32,27 @@ Your passwords live in files on your own computer, so there is no account, no cl
 3. Inside it, create a book for each area of your life, such as Personal, Work, or Finance.
 
 You can open the whole folder to manage all your books together, or open a single book directly if you only have a few accounts.
+
+## System tray
+
+On Windows and Linux, closing the window leaves Password Vault running in the system tray.
+
+- **Click the icon** to open a small search window. It searches plain text books and any unlocked
+  encrypted books, and copies a field when you click it. What you typed is still there next time.
+- **Right-click the icon** for **Open App**, **Show Popup**, **Lock All Books**, and
+  **Close Password Vault**.
+
+Turn this off with **Settings > System Tray > Close to system tray**. Closing the window then quits.
+
+Things that differ between desktops:
+
+- **Windows** may put the icon in the hidden-icons area (the `^` on the taskbar). Drag it out to keep it in view.
+- **GNOME** has no tray of its own. Ubuntu includes one; elsewhere, install the *AppIndicator and
+  KStatusNotifierItem Support* extension. Without it, closing the window quits the app.
+- **Bare window managers** (i3, Openbox and the like) with no tray configured will still hide the window.
+  Launch Password Vault again to bring it back.
+- **Some Linux desktops** open the menu on a left click. Choose **Show Popup** from it.
+- **Wayland** doesn't let apps position windows, so the search window may not appear next to the icon.
 
 ## Download
 
@@ -95,6 +117,7 @@ from your password with PBKDF2-SHA256 (200,000 iterations).
 ## Security notes
 
 - **Keys stay in memory.** An encryption key exists only while a book is unlocked. Locking removes it, along with any decrypted data on screen.
+- **Closing the window doesn't lock your books** while **Close to system tray** is on (the default). Use **Lock All Books**, turn on auto-lock, or quit from the tray menu.
 - **Your vault never leaves your computer.** Password Vault doesn't send vault data anywhere. The only connection it makes is to GitHub, when you ask it to check for or download an update.
 - **Updates aren't code-signed yet.** Each download is checked against the checksum published with its release, but that checksum comes from the same place as the download.
 - **Saving is crash-safe.** Files are written so a crash or power cut can't leave one half-written. An encrypted book keeps its previous version as `vault.enc.bak`, which is removed if you change the password or decrypt the book.

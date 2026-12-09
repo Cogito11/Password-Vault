@@ -28,6 +28,9 @@
 	var settingsClipSeconds = document.getElementById('settingsClipSeconds');
 	var settingsClipSecondsValue = document.getElementById('settingsClipSecondsValue');
 	var settingsClipSecondsRow = document.getElementById('settingsClipSecondsRow');
+	var traySection = document.getElementById('settingsTraySection');
+	var settingsCloseToTray = document.getElementById('settingsCloseToTray');
+	var settingsTrayHint = document.getElementById('settingsTrayHint');
 	var updateBtn = document.getElementById('settingsUpdateBtn');
 	var updateLabel = document.getElementById('settingsUpdateLabel');
 	var updateDownload = document.getElementById('settingsUpdateDownload');
@@ -127,6 +130,31 @@
 		charsHintTimer = setTimeout(function () { settingsCharsHint.hidden = true; }, 2500);
 	}
 
+	// "Close to system tray" is kept by the main process, which needs it when the
+	// window is closed, rather than with the other settings
+	function showTraySettings(tray) {
+		traySection.hidden = !(tray && tray.supported);
+		if (traySection.hidden) return;
+		settingsCloseToTray.checked = tray.enabled;
+		settingsTrayHint.hidden = !(tray.enabled && tray.hostMissing);
+	}
+
+	async function syncTraySettings() {
+		if (!(window.electronAPI && window.electronAPI.getTraySettings)) return;
+		try { showTraySettings(await window.electronAPI.getTraySettings()); }
+		catch (err) { /* leave the section hidden */ }
+	}
+
+	settingsCloseToTray.addEventListener('change', async function () {
+		try {
+			showTraySettings(await window.electronAPI.setCloseToTray(settingsCloseToTray.checked));
+			flashSaved();
+		} catch (err) {
+			showToast('Could not save that setting');
+			syncTraySettings();
+		}
+	});
+
 	function isSettingsOpen() {
 		return !!(colRight && colRight.classList.contains('settings-open'));
 	}
@@ -144,6 +172,7 @@
 		await populateSettingsForm(getAppSettings());
 		if (typeof populateCsvImportBookOptions === 'function') populateCsvImportBookOptions();
 		syncing = syncUpdateState();
+		syncTraySettings();
 
 		// Only one thing should look selected in the sidebar: Settings
 		restoreActiveBtn = document.querySelector('.coll-btn.active');

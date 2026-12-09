@@ -364,6 +364,25 @@
             </div>
           </div>
 
+          <!-- System Tray (Windows and Linux only, see modals/settings.js) -->
+          <div class="settings-section" id="settingsTraySection" hidden>
+            <div class="settings-section-title">System Tray</div>
+            <div class="settings-row">
+              <div class="settings-row-text">
+                <div class="settings-row-label">Close to system tray</div>
+                <div class="settings-info-description">Closing the window keeps Password Vault running in the system tray, where you can search and copy passwords. Unlocked books stay unlocked until you lock them or quit.</div>
+                <div class="settings-hint settings-warn" id="settingsTrayHint" hidden>No system tray was found on this desktop, so closing the window quits the app. On GNOME, enable the AppIndicator extension.</div>
+              </div>
+              <div class="settings-row-control">
+                <label class="toggle-switch">
+                  <input type="checkbox" id="settingsCloseToTray" aria-label="Close to system tray">
+                  <div class="toggle-track"></div>
+                  <div class="toggle-thumb"></div>
+                </label>
+              </div>
+            </div>
+          </div>
+
           <!-- Security -->
           <div class="settings-section">
             <div class="settings-section-title">Security</div>
@@ -739,6 +758,7 @@
   <script src="javascript/vault/books.js"></script>
   <script src="javascript/vault/collections.js"></script>
   <script src="javascript/vault/autolock.js"></script>
+  <script src="javascript/vault/quick-search.js"></script>
 
   <script src="javascript/ui/sidebar.js"></script>
   <script src="javascript/ui/sidebar-resize.js"></script>

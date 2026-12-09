@@ -128,6 +128,7 @@ menuLoadDefault.addEventListener('click', async function () {
 		if (!storedPath) { 
 			showToast('No default folder set'); return; 
 		}
+		resetVaultState();
 		statusTxt.textContent = 'Loading default folder\u2026';
 		await loadFromElectronPath(storedPath);
 		return;
@@ -208,6 +209,7 @@ document.getElementById('resumeBanner').addEventListener('click', async function
 	if (window.electronAPI && window.electronAPI.createDefaultVault) {
 		try {
 			var vaultPath = await window.electronAPI.createDefaultVault();
+			resetVaultState();
 			statusTxt.textContent = 'Loading default folder\u2026';
 			await loadFromElectronPath(vaultPath);
 			showToast('Default folder ready: ' + vaultPath.split(/[\/\\]/).pop());

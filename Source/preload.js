@@ -33,6 +33,29 @@ contextBridge.exposeInMainWorld('electronAPI', {
   /** Ask the main process to empty the clipboard after `seconds`, if it still holds `text` */
   scheduleClipboardClear: (text, seconds) => ipcRenderer.invoke('schedule-clipboard-clear', String(text), Number(seconds)),
 
+  // System tray (see tray.js)
+  getTraySettings: () => ipcRenderer.invoke('tray:get-settings'),
+  setCloseToTray: (enabled) => ipcRenderer.invoke('tray:set-close-to-tray', !!enabled),
+
+  /** Answer the tray popup's searches and copies: handler(type, payload) resolves to the reply */
+  onTrayRequest: (handler) => {
+    if (typeof handler !== 'function') return;
+    ipcRenderer.on('tray:request', async (_event, request) => {
+      let result = null;
+      try { result = await handler(request.type, request.payload); }
+      catch (e) { console.error('tray request failed', e); }
+      ipcRenderer.send('tray:response', request.id, result);
+    });
+  },
+
+  /** "Lock All Books" was chosen in the tray menu */
+  onTrayLockAll: (cb) => {
+    if (typeof cb === 'function') ipcRenderer.on('tray:lock-all', () => cb());
+  },
+
+  /** Tell the popup that something was locked or closed, so it drops what it's showing */
+  notifyVaultCleared: () => ipcRenderer.send('tray:vault-cleared'),
+
   /** Be told when the computer is locked or goes to sleep (cb receives the reason) */
   onSystemLock: (cb) => {
     if (typeof cb === 'function') ipcRenderer.on('system-lock', (_event, reason) => cb(String(reason)));

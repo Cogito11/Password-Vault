@@ -92,6 +92,7 @@ function relockBook(bookName, options) {
 	info.salt = null;
 	info.collections = {};
 	info.isUnlocked = false;
+	notifyVaultCleared();
 
 	// Update UI button (add lock icon if missing)
 	var btn = findByData(booksList, 'book', bookName);
@@ -207,6 +208,7 @@ async function deleteBook(bookName) {
 
 		// Remove from memory
 		delete bookHandles[bookName];
+		notifyVaultCleared();
 
 		// Remove button from UI
 		var btn = findByData(booksList, 'book', bookName);
