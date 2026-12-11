@@ -173,6 +173,7 @@
 		if (typeof populateCsvImportBookOptions === 'function') populateCsvImportBookOptions();
 		syncing = syncUpdateState();
 		syncTraySettings();
+		if (typeof refreshVaultFolderSettings === 'function') refreshVaultFolderSettings();
 
 		// Only one thing should look selected in the sidebar: Settings
 		restoreActiveBtn = document.querySelector('.coll-btn.active');

@@ -10,7 +10,14 @@ contextBridge.exposeInMainWorld('electronAPI', {
   openExternal: (url) => shell.openExternal(url),
   getAppVersion: () => packageJson.version || 'unknown',
   // Config & Path exposed to the frontend
+  /** Where "create automatically" will put the vault folder (Documents/Password Vault) */
+  getAutoVaultPath: () => ipcRenderer.invoke('get-auto-vault-path'),
+  /** Create the vault folder in Documents. Resolves to { path, existed } or { error } */
   createDefaultVault: () => ipcRenderer.invoke('create-default-vault'),
+  /** Create a "Password Vault" folder inside parentDir. Resolves to { path, existed } or { error } */
+  createVaultFolderIn: (parentDir) => ipcRenderer.invoke('create-vault-folder-in', String(parentDir || '')),
+  /** What a folder looks like: { state: 'empty' | 'vault' | 'unrecognised' } or null if unreadable */
+  describeFolder: (dir) => ipcRenderer.invoke('describe-folder', String(dir || '')),
   getDefaultPath: () => ipcRenderer.invoke('get-default-path'),
   setDefaultPath: (targetPath) => ipcRenderer.invoke('set-default-path', targetPath),
   

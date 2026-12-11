@@ -29,7 +29,7 @@ newBookBtn.addEventListener('click', async function () {
 		chosenParentPath = defPath;
 		bookLocationDisp.value = defPath.split(/[\/\\]/).filter(Boolean).pop() || defPath;
 		bookLocationDisp.classList.add('chosen');
-		bookModalInfo.textContent = 'Default location pre-selected \u2014 change it or enter a name.';
+		bookModalInfo.textContent = 'Vault folder pre-selected \u2014 change it or enter a name.';
 		saveBookBtn.disabled = false;
 	} 
 	else 

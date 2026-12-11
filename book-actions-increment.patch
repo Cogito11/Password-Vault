@@ -1,0 +1,1268 @@
+From 6c476deb27b34fb2058a4827f5d5a03408574166 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 10 Dec 2026 19:42:58 +0000
+Subject: [PATCH] Add Edit / Lock buttons under the book picker; delete from
+ the Edit dialog
+
+A two-button strip sits directly under the Password Book dropdown and acts on
+the selected book: Edit for every book, and Lock / Unlock for encrypted ones.
+For a plain book Edit fills the row, since there is nothing to lock. A small
+padlock on the dropdown shows whether the selected book is locked.
+
+A book can now be selected while it is locked. Selecting an encrypted book
+still opens the password prompt, but cancelling it leaves the book selected
+with a highlighted Unlock button and a "locked" panel, instead of dropping
+back to nothing. Locking the open book, auto-lock and the tray's "Lock All"
+do the same, so nothing decrypted stays on screen. Because a locked book can
+be selected, it can also be renamed or deleted without unlocking it first.
+
+- Launching with an encrypted book as the last one used no longer opens the
+  unlock prompt: the book is selected, locked, with Unlock ready.
+- Deleting moves into the Edit Book dialog (a separated "Delete this book"
+  section, same confirmation as before). The hover edit / delete / lock
+  buttons on the book rows are gone, which also removes the code that
+  re-wired them when a book was renamed.
+- The empty right-hand panel says what is actually going on: no vault folder,
+  select a book, no books yet, or "<book> is locked" with an Unlock button.
+- Collections is a plain heading: the collapse / expand toggle and the
+  "Selected: ..." line that only showed while collapsed are removed.
+- Vault Folder settings: the status reads "Active" in the theme accent colour
+  (yellow on Classic); a missing folder is still red.
+---
+ README.md                                     |   2 +-
+ Source/PasswordVault/index.html               |  23 +-
+ Source/PasswordVault/javascript/core/dom.js   |   9 +-
+ Source/PasswordVault/javascript/core/state.js |   4 +-
+ .../javascript/modals/edit-book.js            |  15 ++
+ .../PasswordVault/javascript/modals/unlock.js |   1 -
+ .../javascript/ui/book-picker.js              | 122 ++++++++++-
+ Source/PasswordVault/javascript/ui/panel.js   |   4 +-
+ Source/PasswordVault/javascript/ui/sidebar.js | 121 +----------
+ .../PasswordVault/javascript/vault/books.js   | 132 ++++++------
+ .../javascript/vault/collections.js           |   3 -
+ .../PasswordVault/javascript/vault/loader.js  |   8 +-
+ .../javascript/vault/vault-folder.js          |  13 +-
+ Source/PasswordVault/styles/styles.css        | 204 ++++++------------
+ 14 files changed, 299 insertions(+), 362 deletions(-)
+
+diff --git a/README.md b/README.md
+index 2f8dd40..b8a9eee 100644
+--- a/README.md
++++ b/README.md
+@@ -31,7 +31,7 @@ Your passwords live in files on your own computer, so there is no account, no cl
+ 2. On first launch the app asks for a vault folder, the one folder that holds everything. It can create a **Password Vault** folder in your Documents for you, create one wherever you choose, or use a folder you already have. You can change it later in Settings.
+ 3. Inside it, create a book for each area of your life, such as Personal, Work, or Finance.
+ 
+-Point the vault folder at the whole folder to manage all your books together, or directly at a single book if you only have a few accounts. Switch between books from the dropdown at the top of the sidebar; the app reopens the one you were last using.
++Point the vault folder at the whole folder to manage all your books together, or directly at a single book if you only have a few accounts. Switch between books from the dropdown at the top of the sidebar; the app reopens the one you were last using (an encrypted book waits, locked, until you press Unlock). Edit, Lock and Unlock sit right under the dropdown, and deleting a book is in its Edit dialog.
+ 
+ ## System tray
+ 
+diff --git a/Source/PasswordVault/index.html b/Source/PasswordVault/index.html
+index 6ef5cc1..dbffbf0 100644
+--- a/Source/PasswordVault/index.html
++++ b/Source/PasswordVault/index.html
+@@ -41,6 +41,7 @@
+         <div class="book-picker" id="bookPicker">
+           <button type="button" class="book-picker-btn" id="bookPickerBtn" aria-expanded="false" aria-controls="booksPanel" title="Switch password book">
+             <span class="book-picker-name" id="bookNameEl">No book open</span>
++            <span class="book-picker-state" id="bookPickerState" hidden></span>
+             <svg class="book-picker-chevron" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+           </button>
+ 
+@@ -60,6 +61,18 @@
+             <div class="books-list" id="booksList"></div>
+           </div>
+         </div>
++
++        <!-- Actions for the selected book -->
++        <div class="book-strip" id="bookStrip" hidden>
++          <button type="button" class="book-strip-btn" id="bookEditBtn" title="Rename, change encryption or delete this book">
++            <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
++            <span>Edit</span>
++          </button>
++          <button type="button" class="book-strip-btn" id="bookLockBtn" hidden>
++            <span class="book-strip-icon" id="bookLockIcon" aria-hidden="true"></span>
++            <span id="bookLockText">Lock</span>
++          </button>
++        </div>
+       </div>
+       <button class="sidebar-toggle-btn sidebar-close-btn" id="sidebarCloseBtn" title="Hide sidebar" aria-label="Hide sidebar" aria-controls="sidebarPanel">
+         <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+@@ -70,7 +83,7 @@
+     </div>
+ 
+     <!-- Collections sub-head: shown in multi-book mode -->
+-    <div class="coll-section-head" id="collSectionHead" role="button" tabindex="0" aria-expanded="true" aria-controls="collList" title="Collapse collections list">
++    <div class="coll-section-head" id="collSectionHead">
+       <div class="coll-section-head-row">
+         <span class="coll-section-titles">
+           <span class="coll-section-label">Collections</span>
+@@ -82,11 +95,7 @@
+           </svg>
+           New
+         </button>
+-        <button class="panel-collapse-btn" id="collCollapseBtn" tabindex="-1" aria-hidden="true">
+-          <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+-        </button>
+       </div>
+-      <div class="coll-section-name" id="collSectionName">Select a book above</div>
+     </div>
+ 
+     <div class="coll-list" id="collList">
+@@ -125,6 +134,10 @@
+       </div>
+       <h2 id="rightEmptyTitle">Select a collection</h2>
+       <p id="rightEmptyText">Choose a file on the left to view its passwords.</p>
++      <button type="button" class="settings-action-btn primary" id="rightEmptyUnlockBtn" hidden>
++        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>
++        Unlock
++      </button>
+       <button type="button" class="settings-action-btn primary" id="rightEmptyChooseBtn" hidden>
+         <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+         Set up vault folder
+diff --git a/Source/PasswordVault/javascript/core/dom.js b/Source/PasswordVault/javascript/core/dom.js
+index f9c986d..75a3312 100644
+--- a/Source/PasswordVault/javascript/core/dom.js
++++ b/Source/PasswordVault/javascript/core/dom.js
+@@ -11,11 +11,17 @@ var toast = document.getElementById('toast');
+ // Left panel - book / collection list
+ var colHeadLabel = document.getElementById('colHeadLabel');
+ var bookNameEl = document.getElementById('bookNameEl');
++var bookPickerBtn = document.getElementById('bookPickerBtn');
++var bookPickerState = document.getElementById('bookPickerState');
++var bookStrip = document.getElementById('bookStrip');
++var bookEditBtn = document.getElementById('bookEditBtn');
++var bookLockBtn = document.getElementById('bookLockBtn');
++var bookLockIcon = document.getElementById('bookLockIcon');
++var bookLockText = document.getElementById('bookLockText');
+ var booksPanel = document.getElementById('booksPanel');
+ var booksList = document.getElementById('booksList');
+ var booksPanelCount = document.getElementById('booksPanelCount');
+ var collSectionHead = document.getElementById('collSectionHead');
+-var collSectionName = document.getElementById('collSectionName');
+ var collList = document.getElementById('collList');
+ var leftHint = document.getElementById('leftHint');
+ var newBookBtn = document.getElementById('newBookBtn');
+@@ -31,6 +37,7 @@ var rightEmpty = document.getElementById('rightEmpty');
+ var rightEmptyTitle = document.getElementById('rightEmptyTitle');
+ var rightEmptyText = document.getElementById('rightEmptyText');
+ var rightEmptyChooseBtn = document.getElementById('rightEmptyChooseBtn');
++var rightEmptyUnlockBtn = document.getElementById('rightEmptyUnlockBtn');
+ var rightPanel = document.getElementById('rightPanel');
+ var panelTitle = document.getElementById('panelTitle');
+ var panelCount = document.getElementById('panelCount');
+diff --git a/Source/PasswordVault/javascript/core/state.js b/Source/PasswordVault/javascript/core/state.js
+index 6c4b909..e893938 100644
+--- a/Source/PasswordVault/javascript/core/state.js
++++ b/Source/PasswordVault/javascript/core/state.js
+@@ -16,7 +16,9 @@ var _electronVaultPath = null;
+ // Multi book mode
+ var isMultiBookMode = false;
+ var bookHandles = {};   // bookName -> { path, isEncrypted, isUnlocked, key, salt, collections }
+-var activeBookName = null; // currently selected book name
++var activeBookName = null; // book whose collections are on screen (unlocked)
++var selectedBookName = null; // book chosen in the book picker. Same as activeBookName, except an encrypted
++                             // book can be selected while still locked (nothing decrypted is on screen)
+ var unlockingBookName = null; // book name currently pending unlock
+ 
+ // Startup / default folder
+diff --git a/Source/PasswordVault/javascript/modals/edit-book.js b/Source/PasswordVault/javascript/modals/edit-book.js
+index 910e4a9..318bd8a 100644
+--- a/Source/PasswordVault/javascript/modals/edit-book.js
++++ b/Source/PasswordVault/javascript/modals/edit-book.js
+@@ -88,6 +88,15 @@ function buildEditBookBody(isEnc, isUnlocked, bookName) {
+ 		html += '</div></div>';
+ 	}
+ 
++	// Deleting lives here, not on the book rows: it takes a deliberate trip into Edit and then a confirmation
++	html += '<div class="danger-zone">';
++	html += '<div class="danger-zone-text">';
++	html += '<div class="danger-zone-title">Delete this book</div>';
++	html += '<div class="danger-zone-sub">Permanently removes the book and its collections. This can\u2019t be undone.</div>';
++	html += '</div>';
++	html += '<button type="button" class="mini-btn danger-zone-btn" id="ebDeleteBtn">Delete book\u2026</button>';
++	html += '</div>';
++
+ 	editBookBody.innerHTML = html;
+ 	wireEditBookListeners(isEnc, isUnlocked);
+ }
+@@ -97,6 +106,12 @@ function wireEditBookListeners(isEnc, isUnlocked) {
+ 	var nameInput = document.getElementById('ebNameInput');
+ 	if (nameInput) nameInput.addEventListener('input', validateEditBook);
+ 
++	// Delete asks for its own confirmation; the modal closes only if the book is really gone
++	var deleteBtn = document.getElementById('ebDeleteBtn');
++	if (deleteBtn) deleteBtn.addEventListener('click', async function () {
++		if (await deleteBook(editingBookName)) editBookOverlay.classList.remove('open');
++	});
++
+ 	if (isEnc && isUnlocked) 
+ 	{
+ 		var newPwEl = document.getElementById('ebNewPw');
+diff --git a/Source/PasswordVault/javascript/modals/unlock.js b/Source/PasswordVault/javascript/modals/unlock.js
+index 34fda11..3d87c7d 100644
+--- a/Source/PasswordVault/javascript/modals/unlock.js
++++ b/Source/PasswordVault/javascript/modals/unlock.js
+@@ -97,7 +97,6 @@ vaultUnlockBtn.addEventListener('click', async function () {
+ 				if (lk) lk.remove();
+ 			}
+ 
+-			injectRelockBtn(unlockingBookName);
+ 			activateBook(unlockingBookName, bookBtn);
+ 			showToast(unlockingBookName + ' unlocked');
+ 			unlockingBookName = null;
+diff --git a/Source/PasswordVault/javascript/ui/book-picker.js b/Source/PasswordVault/javascript/ui/book-picker.js
+index 35f094f..4a40597 100644
+--- a/Source/PasswordVault/javascript/ui/book-picker.js
++++ b/Source/PasswordVault/javascript/ui/book-picker.js
+@@ -1,10 +1,109 @@
+ // ═══════════════════════════════
+ // UI / BOOK-PICKER - the password book dropdown in the sidebar header
+-// The button shows the open book; the dropdown holds the book list (#booksList), so
+-// picking a book, and each book's lock / rename / delete buttons, work exactly as
+-// they did when the list sat in the sidebar. This file only opens and closes it.
++// The button shows the selected book; the dropdown holds the book list (#booksList), so
++// picking a book works exactly as it did when the list sat in the sidebar. Under it, a
++// small strip holds the selected book's Edit and Lock / Unlock buttons.
++//
++// "Selected" and "open" are different: an encrypted book can be selected while it is
++// locked. Then nothing is decrypted on screen, and the strip offers Unlock.
+ // ═══════════════════════════════
+ 
++var LOCKED_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>';
++var UNLOCKED_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>';
++
++// Encrypted and not unlocked
++function isBookLocked(info) {
++	return !!info && info.isEncrypted && !info.isUnlocked;
++}
++
++// Select a book (or null for none): picker label and highlight, strip, and what the
++// empty right-hand panel says. Call it whenever the selected book, or its lock state, changes.
++function setSelectedBook(bookName) {
++	selectedBookName = (bookName && bookHandles[bookName]) ? bookName : null;
++
++	booksList.querySelectorAll('.book-btn').forEach(function (b) {
++		b.classList.toggle('active', !!selectedBookName && b.dataset.book === selectedBookName);
++	});
++
++	updateBookActions();
++	refreshRightEmptyState();
++}
++
++// Redraw the picker button and the Edit / Lock strip for the selected book
++function updateBookActions() {
++	var info = selectedBookName ? bookHandles[selectedBookName] : null;
++	var encrypted = !!(info && info.isEncrypted);
++	var locked = isBookLocked(info);
++
++	if (info) {
++		bookNameEl.textContent = selectedBookName;
++	} else {
++		bookNameEl.textContent = (isMultiBookMode && Object.keys(bookHandles).length === 0) ? 'No books yet' : 'Select a book';
++	}
++
++	// A small padlock on the picker shows whether the book is locked
++	bookPickerState.hidden = !encrypted;
++	bookPickerState.classList.toggle('locked', locked);
++	bookPickerState.innerHTML = locked ? LOCKED_ICON : UNLOCKED_ICON;
++
++	if (info) {
++		bookPickerBtn.setAttribute('aria-label', 'Password book: ' + selectedBookName + (encrypted ? (locked ? ', locked' : ', unlocked') : '') + '. Switch book');
++	} else {
++		bookPickerBtn.removeAttribute('aria-label');
++	}
++
++	// Edit is for every book; Lock / Unlock only for encrypted ones (Edit then fills the row)
++	bookStrip.hidden = !info;
++	bookStrip.classList.toggle('single', !encrypted);
++	bookLockBtn.hidden = !encrypted;
++
++	if (encrypted) {
++		bookLockIcon.innerHTML = locked ? UNLOCKED_ICON : LOCKED_ICON;
++		bookLockText.textContent = locked ? 'Unlock' : 'Lock';
++		bookLockBtn.classList.toggle('primary', locked);
++		bookLockBtn.title = locked ? 'Enter the password to open this book' : 'Lock this book and wipe its key from memory';
++	}
++}
++
++// What the right-hand panel says while there is no collection open
++var noFolderState = false;
++
++function setNoFolderState(on) {
++	noFolderState = !!on;
++	refreshRightEmptyState();
++}
++
++function refreshRightEmptyState() {
++	var info = selectedBookName ? bookHandles[selectedBookName] : null;
++	var title = 'Select a collection';
++	var text = 'Choose a file on the left to view its passwords.';
++	var showChoose = false;
++	var showUnlock = false;
++
++	if (noFolderState) {
++		title = 'No vault folder set';
++		text = 'Password Vault saves your passwords to your vault folder.';
++		showChoose = true;
++	} else if (isBookLocked(info)) {
++		title = '\u201c' + selectedBookName + '\u201d is locked';
++		text = 'Unlock this book to see its collections.';
++		showUnlock = true;
++	} else if (!selectedBookName && isMultiBookMode && _electronVaultPath) {
++		if (Object.keys(bookHandles).length === 0) {
++			title = 'No password books yet';
++			text = 'Open the book dropdown and choose New to create your first book.';
++		} else {
++			title = 'Select a password book';
++			text = 'Choose a book from the dropdown to see its collections.';
++		}
++	}
++
++	rightEmptyTitle.textContent = title;
++	rightEmptyText.textContent = text;
++	rightEmptyChooseBtn.hidden = !showChoose;
++	rightEmptyUnlockBtn.hidden = !showUnlock;
++}
++
+ (function () {
+ 	var picker = document.getElementById('bookPicker');
+ 	var btn = document.getElementById('bookPickerBtn');
+@@ -56,6 +155,23 @@
+ 	// "New" opens a dialog, so get the dropdown out of its way
+ 	newBookBtn.addEventListener('click', function () { closeBookPicker(); });
+ 
++	// Edit / Lock / Unlock act on the selected book
++	bookEditBtn.addEventListener('click', function () {
++		if (selectedBookName) openEditBookModal(selectedBookName);
++	});
++
++	bookLockBtn.addEventListener('click', function () {
++		var info = selectedBookName ? bookHandles[selectedBookName] : null;
++		if (!info || !info.isEncrypted) return;
++
++		if (info.isUnlocked) relockBook(selectedBookName);
++		else promptUnlock(selectedBookName);
++	});
++
++	rightEmptyUnlockBtn.addEventListener('click', function () {
++		if (selectedBookName) promptUnlock(selectedBookName);
++	});
++
+ 	// Keyboard: Escape closes (and doesn't also close the sidebar overlay on narrow
+ 	// windows), the arrow keys move between books
+ 	document.addEventListener('keydown', function (e) {
+diff --git a/Source/PasswordVault/javascript/ui/panel.js b/Source/PasswordVault/javascript/ui/panel.js
+index 594abf9..e26b52c 100644
+--- a/Source/PasswordVault/javascript/ui/panel.js
++++ b/Source/PasswordVault/javascript/ui/panel.js
+@@ -9,7 +9,7 @@
+ // Attach a SHOW/HIDE eye-icon toggle to a <input type="password"> field.
+ // Styled to match the app's existing icon-button convention: dim by
+ // default (like .book-lock's opacity: 0.45) and brightening to amber on
+-// hover/active (like .book-action-btn / .book-relock-btn).
++// hover/active.
+ // @param {HTMLInputElement} input
+ // WHAT THIS DOES:
+ // - Wraps the input so an icon button can sit inside its right edge
+@@ -141,6 +141,7 @@ function resetVaultState() {
+ 	// Multi Book State
+ 	bookHandles         = {};
+ 	activeBookName      = null;
++	selectedBookName    = null;
+ 	unlockingBookName   = null;
+ 
+ 	// UI Reset
+@@ -169,6 +170,7 @@ function resetVaultState() {
+ 
+ 	// Reset header labels
+ 	closeBookPicker();
++	setSelectedBook(null);
+ 	bookNameEl.textContent = 'No book open';
+ 	colHeadLabel.textContent = 'Password Book';
+ 
+diff --git a/Source/PasswordVault/javascript/ui/sidebar.js b/Source/PasswordVault/javascript/ui/sidebar.js
+index 23aa91c..4920557 100644
+--- a/Source/PasswordVault/javascript/ui/sidebar.js
++++ b/Source/PasswordVault/javascript/ui/sidebar.js
+@@ -7,9 +7,7 @@
+ 
+ 
+ // ═══════════════════════════════
+-// COLLAPSIBLE SECTIONS
+-// Lets the user collapse/expand the "Collections" list by clicking
+-// its section header (or the chevron button inside it).
++// COUNTS
+ // (The password books live in the book picker dropdown, see book-picker.js.)
+ // ═══════════════════════════════
+ 
+@@ -20,64 +18,11 @@ function setBooksPanelCount(n) {
+ 	booksPanelCount.textContent = '(' + n + ')';
+ }
+ 
+-// Show which book is open in the book picker (the dropdown in the sidebar header).
+-// Call this whenever the currently-selected/open book changes — e.g. from
+-// activateBook() / relockBook() in books.js — so the picker stays in sync.
+-function setSelectedBookLabel(bookName) {
+-	bookNameEl.textContent = bookName || 'Select a book';
+-}
+-
+ // Show the count of collections
+ function setCollSectionCount(count) {
+ 	collSectionCount.textContent = ' (' + count + ')';
+ }
+ 
+-// Update the "Selected: None" / 'Selected: "CollectionName"' line. Call this
+-// from wherever a collection is actually opened — e.g. openCollection() /
+-// openAllCollections() in collections.js — so it reflects the live selection.
+-function setSelectedCollectionLabel(collName) {
+-	collSectionName.textContent = collName ? ('Selected: \u201c' + collName + '\u201d') : 'Selected: None';
+-}
+-
+-// Generic toggle: flips aria-expanded on the header and
+-// the 'panel-collapsed' class on the target list element.
+-function setSectionSubtitleVisibility(headerEl, subtitleEl) {
+-	if (!headerEl || !subtitleEl) return;
+-	var isCollapsed = headerEl.getAttribute('aria-expanded') === 'false';
+-	subtitleEl.classList.toggle('visible', isCollapsed);
+-	subtitleEl.classList.toggle('hidden', !isCollapsed);
+-}
+-
+-function toggleSectionCollapse(headerEl, listEl, subtitleEl) {
+-	var isExpanded = headerEl.getAttribute('aria-expanded') !== 'false';
+-	headerEl.setAttribute('aria-expanded', isExpanded ? 'false' : 'true');
+-	listEl.classList.toggle('panel-collapsed', isExpanded);
+-	setSectionSubtitleVisibility(headerEl, subtitleEl);
+-}
+-
+-// Wire up click + keyboard (Enter/Space) activation for a header element.
+-function makeSectionHeaderToggleable(headerEl, listEl) {
+-	if (!headerEl || !listEl) return;
+-
+-	headerEl.addEventListener('click', function () {
+-		toggleSectionCollapse(headerEl, listEl, headerEl.querySelector('.coll-section-name'));
+-	});
+-
+-	// Support keyboard activation since the headers are role="button"
+-	headerEl.addEventListener('keydown', function (e) {
+-		if (e.key === 'Enter' || e.key === ' ') {
+-			e.preventDefault();
+-			toggleSectionCollapse(headerEl, listEl, headerEl.querySelector('.coll-section-name'));
+-		}
+-	});
+-}
+-
+-makeSectionHeaderToggleable(collSectionHead, collList);
+-setSectionSubtitleVisibility(collSectionHead, collSectionName);
+-
+-// newCollBtn lives *inside* the clickable Collections header row above.
+-// Stop its clicks from bubbling up and triggering the collapse toggle.
+-if (newCollBtn) newCollBtn.addEventListener('click', function (e) { e.stopPropagation(); });
+ // Multi-book panel
+ // Enter multi-book mode (a folder containing multiple vaults/books). 
+ // @param {Array} subBooks
+@@ -98,11 +43,8 @@ function enterMultiBookMode(subBooks) {
+ 	// Show number of books
+ 	setBooksPanelCount(subBooks.length);
+ 	
+-	// Prompt user to select a book
+-	collSectionName.textContent = 'Select a book above';
+-
+ 	// Nothing is open or selected yet in this mode
+-	setSelectedBookLabel(subBooks.length ? null : 'No books yet');
++	setSelectedBook(null);
+ 	setCollSectionCount(0, null);
+ 	
+ 	// Show hint/empty state
+@@ -136,7 +78,6 @@ function enterMultiBookMode(subBooks) {
+ // - Icon
+ // - Name
+ // - Metadata (encrypted/plain)
+-// - Actions (edit, delete)
+ // - Optional lock icon
+ function addBookBtn(bookName, isEncrypted) {
+ 
+@@ -158,16 +99,6 @@ function addBookBtn(bookName, isEncrypted) {
+ 			'<span class="book-meta" id="book-meta-' + esc(bookName) + '">' + (isEncrypted ? 'Encrypted' : 'Plain Text') + '</span>' +
+ 		'</span>' +
+ 
+-		// Action buttons (edit and delete)
+-		'<span class="book-actions">' +
+-			'<span role="button" tabindex="0" class="book-action-btn edit-book-btn" title="Edit book">' +
+-				'<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>' +
+-			'</span>' +
+-			'<span role="button" tabindex="0" class="book-action-btn del delete-book-btn" title="Delete book">' +
+-				'<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>' +
+-			'</span>' +
+-		'</span>' +
+-
+ 		// Lock icon if encrypted
+ 		(isEncrypted
+ 			? '<span class="book-lock"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>'
+@@ -179,40 +110,10 @@ function addBookBtn(bookName, isEncrypted) {
+ 	// Clicking the row selects the book
+ 	btn.addEventListener('click', function () { selectBook(bookName, btn); });
+ 	
+-	// Edit button (stop propagation so it doesnt select the book)
+-	btn.querySelector('.edit-book-btn').addEventListener('click', function (e) { e.stopPropagation(); openEditBookModal(bookName); });
+-	
+-	// Delete button
+-	btn.querySelector('.delete-book-btn').addEventListener('click', function (e) { e.stopPropagation(); deleteBook(bookName); });
+-	
+ 	// Add to DOM
+ 	booksList.appendChild(btn);
+ }
+ 
+-// Inject a "relock" button into a book row after it is unlocked. 
+-// PURPOSE:
+-// - Allows user to manually lock an encrypted book again
+-// - Removes encryption key from memory
+-function injectRelockBtn(bookName) {
+-
+-	var btn = findByData(booksList, 'book', bookName);
+-	
+-	// Skip if not found or already has relock button
+-	if (!btn || btn.querySelector('.book-relock-btn')) return;
+-	
+-	var rb = document.createElement('button');
+-	rb.className = 'book-relock-btn';
+-	
+-	rb.title = 'Lock this book \u2014 wipes the key from memory';
+-	
+-	// Open-padlock icon (signals "currently unlocked, click to lock")
+-	rb.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>';
+-	
+-	// Prevent selecting the book when clicking relock
+-	rb.addEventListener('click', function (e) { e.stopPropagation(); relockBook(bookName); });
+-	btn.appendChild(rb);
+-}
+-
+ // Build the collections sidebar (list of .txt files).
+ // @param {Array} results
+ // Each item: { name, entries }
+@@ -230,11 +131,6 @@ function buildSidebar(results) {
+ 	// Hide hint (we now have content)
+ 	leftHint.style.display = 'none';
+ 
+-	// A fresh set of collections just loaded, nothing specific is
+-	// "open" yet until the user clicks one (openCollection/openAllCollections
+-	// should call setSelectedCollectionLabel(name) when that happens).
+-	setSelectedCollectionLabel(null);
+-
+ 	// Compute total number of passwords
+ 	var totalCount = results.reduce(function (s, r) { 
+ 		return s + r.entries.length; 
+@@ -286,12 +182,6 @@ function buildSidebar(results) {
+ 
+ 			// only shows static lock icon if still locked
+ 			addBookBtn(vaultName(), isLocked);
+-
+-			if (bookInfo && bookInfo.isUnlocked) 
+-			{
+-				// only shows clickable relock if unlocked
+-				injectRelockBtn(vaultName());
+-			}
+ 		} 
+ 		else 
+ 		{
+@@ -307,12 +197,9 @@ function buildSidebar(results) {
+ 		
+ 		newCollBtn.classList.remove('hidden');
+ 		
+-		// Update vault name (add lock if encrypted)
+-		bookNameEl.textContent = vaultName();
+-
+-		// Reflect the loaded book in both header subtitles
++		// The one book in this vault is the selected one
+ 		setBooksPanelCount(1);
+-		setSelectedBookLabel(vaultName());
++		setSelectedBook(vaultName());
+ 		setCollSectionCount(results.length);
+ 	}
+ }
+diff --git a/Source/PasswordVault/javascript/vault/books.js b/Source/PasswordVault/javascript/vault/books.js
+index a1ccd7b..a12e307 100644
+--- a/Source/PasswordVault/javascript/vault/books.js
++++ b/Source/PasswordVault/javascript/vault/books.js
+@@ -5,9 +5,10 @@
+ // ═══════════════════════════════ */
+ 
+ 
+-// Handle a click on a book button in the sidebar
+-// Loads plain books immediately; shows unlock modal for encrypted books
+-async function selectBook(bookName, btn) {
++// Handle a click on a book in the book picker
++// Opens plain books straight away. An encrypted book is selected (shown locked, with an
++// Unlock button) and the password prompt opens, unless options.prompt is false.
++async function selectBook(bookName, btn, options) {
+ 	
+ 	// Lookup metadata for this book
+ 	var info = bookHandles[bookName];
+@@ -25,13 +26,45 @@ async function selectBook(bookName, btn) {
+ 		return;
+ 	}
+ 
+-	// Otherwise, book is encrypted and locked, prompt unlock modal
++	// Otherwise the book is encrypted and locked: select it, so Unlock and Edit are right
++	// there even if the prompt is dismissed, and ask for the password
++	showLockedBook(bookName);
++	if (!(options && options.prompt === false)) promptUnlock(bookName);
++}
++
++// Ask for the password of a locked book
++function promptUnlock(bookName) {
+ 	unlockingBookName = bookName;
+ 	openVaultUnlockModal(bookName);
+ }
+ 
++// Select a book without showing any of its contents: used for locked books.
++// Takes whatever book was on screen off the screen, decrypted data included.
++function showLockedBook(bookName) {
++	clearDecryptedView();
++
++	activeBookName = null;
++	collections = {};
++	vaultKey = null;
++	isEncryptedVault = false;
++	activeFile = null;
++
++	collList.innerHTML = '';
++	leftHint.style.display = '';
++	rightPanel.style.display = 'none';
++	rightEmpty.style.display = '';
++	newCollBtn.classList.add('hidden');
++	setCollSectionCount(0, null);
++
++	setSelectedBook(bookName);
++
++	// Selecting it counts as the last book used, even if the prompt is dismissed
++	if (isMultiBookMode) saveLastBook(_electronVaultPath, bookName);
++}
++
+ // Open the book that was open when the app was last used (see saveLastBook in db.js).
+-// A plain book opens straight away; an encrypted one asks for its password like any other.
++// A plain book opens straight away. An encrypted one is selected but stays locked, with
++// its Unlock button ready, so the app never opens on a password prompt.
+ // Nothing happens if it no longer exists, so the picker just shows "Select a book".
+ async function restoreLastBook() {
+ 	var name = getLastBook(_electronVaultPath);
+@@ -41,7 +74,7 @@ async function restoreLastBook() {
+ 	if (!btn) return;
+ 
+ 	try {
+-		await selectBook(name, btn);
++		await selectBook(name, btn, { prompt: false });
+ 	} catch (err) {
+ 		// Couldn't read it: leave nothing selected rather than blocking start-up
+ 	}
+@@ -77,7 +110,7 @@ function activateBook(bookName, btn) {
+ 	// Update header subtitles: which book is selected, and how many
+ 	// collections it has (buildSidebar doesn't touch these in multi-book
+ 	// mode, since that branch is single-book-only)
+-	setSelectedBookLabel(bookName);
++	setSelectedBook(bookName);
+ 	setCollSectionCount(results.length, bookName);
+ 
+ 	buildSidebar(results);
+@@ -101,7 +134,7 @@ function activateBook(bookName, btn) {
+ }
+ 
+ // Relock a book, wipe key and sensitive data from memory
+-// Also resets UI if the book was active
++// If it was the book on screen it stays selected, now showing as locked
+ function relockBook(bookName, options) {
+ 	var info = bookHandles[bookName];
+ 	// Only applies to encrypted books
+@@ -123,54 +156,15 @@ function relockBook(bookName, options) {
+ 			lk.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>';
+ 			btn.appendChild(lk);
+ 		}
+-
+-		// Remove relock button since its now locked
+-		var rb = btn.querySelector('.book-relock-btn');
+-		if (rb) rb.remove();
+ 	}
+ 
+ 	// Update metadata label
+ 	var meta = document.getElementById('book-meta-' + bookName);
+ 	if (meta) meta.textContent = 'Encrypted';
+ 
+-	// If this book was active, reset entire UI state
+-	if (activeBookName === bookName) {
+-		// Take its decrypted entries (and anything half-typed) off the screen too
+-		clearDecryptedView();
+-
+-		activeBookName = null;
+-		collections = {};
+-		vaultKey = null;
+-		isEncryptedVault = false;
+-		activeFile = null;
+-		collList.innerHTML = '';
+-		leftHint.style.display = '';
+-		rightPanel.style.display = 'none';
+-		rightEmpty.style.display = '';
+-		newCollBtn.classList.add('hidden');
+-		collSectionName.textContent = 'Select a book above';
+-		setSelectedBookLabel(null);
+-		setCollSectionCount(0, null);
+-		if (btn) btn.classList.remove('active');
+-	} 
+-	else if (!isMultiBookMode) 
+-	{
+-		// single book mode reset
+-		clearDecryptedView();
+-
+-		collections = {};
+-		vaultKey = null;
+-		isEncryptedVault = false;
+-		activeFile = null;
+-		collList.innerHTML = '';
+-		leftHint.style.display = '';
+-		rightPanel.style.display = 'none';
+-		rightEmpty.style.display = '';
+-		newCollBtn.classList.add('hidden');
+-		booksPanel.classList.add('visible');
+-		collSectionName.textContent = 'Select a book above';
+-		setSelectedBookLabel(null);
+-		setCollSectionCount(0, null);
++	// If this book was on screen (or it is the only book), keep it selected but show it locked
++	if (activeBookName === bookName || selectedBookName === bookName || !isMultiBookMode) {
++		showLockedBook(bookName);
+ 	}
+ 
+ 	// Notify user (callers locking several books at once show one summary instead)
+@@ -178,6 +172,7 @@ function relockBook(bookName, options) {
+ }
+ 
+ // Permanently delete a book and the files this app created in it.
++// Resolves to true if the book was deleted. Called from the Edit Book modal.
+ //
+ // A "book" is just a folder, and the folder may hold things that aren't ours.
+ // So this never deletes recursively: if anything other than vault files is in
+@@ -185,14 +180,14 @@ function relockBook(bookName, options) {
+ // files are removed, followed by the (then empty) folder.
+ async function deleteBook(bookName) {
+ 	var info = bookHandles[bookName];
+-	if (!info) return;
++	if (!info) return false;
+ 
+ 	var contents;
+ 	try {
+ 		contents = inspectBookFolder(info.path);
+ 	} catch (err) {
+ 		showToast('Error: ' + err.message);
+-		return;
++		return false;
+ 	}
+ 
+ 	if (contents.others.length) {
+@@ -203,7 +198,7 @@ async function deleteBook(bookName) {
+ 			'OK',
+ 			{ hideCancel: true }
+ 		);
+-		return;
++		return false;
+ 	}
+ 
+ 	var collCount = Object.keys(info.collections || {}).length;
+@@ -217,7 +212,7 @@ async function deleteBook(bookName) {
+ 	}
+ 
+ 	var confirmed = await showConfirm('Delete Book', msg);
+-	if (!confirmed) return;
++	if (!confirmed) return false;
+ 
+ 	try {
+ 		// Remove our own files, then the folder itself (fails safely if it isn't empty)
+@@ -264,14 +259,17 @@ async function deleteBook(bookName) {
+ 			rightEmpty.style.display = '';
+ 
+ 			newCollBtn.classList.add('hidden');
+-			collSectionName.textContent = 'Select a book above';
+-			setSelectedBookLabel(null);
+ 			setCollSectionCount(0, null);
+ 		}
+ 
++		// The book may have been selected without being open (a locked one)
++		if (selectedBookName === bookName) setSelectedBook(null);
++
+ 		showToast('"' + bookName + '" deleted');
++		return true;
+ 	} catch (err) {
+ 		showToast('Error: ' + err.message);
++		return false;
+ 	}
+ }
+ 
+@@ -315,16 +313,8 @@ async function doRenameBook(oldName, newName) {
+ 		var newBtn = btn.cloneNode(true);
+ 		btn.parentNode.replaceChild(newBtn, btn);
+ 
+-		// Reattach events
++		// Reattach the click (the row's only behaviour)
+ 		newBtn.addEventListener('click', (function (n, b) { return function () { selectBook(n, b); }; })(newName, newBtn));
+-		
+-		var eb = newBtn.querySelector('.edit-book-btn');
+-		var db = newBtn.querySelector('.delete-book-btn');
+-		var rb = newBtn.querySelector('.book-relock-btn');
+-		
+-		if (eb) { eb.replaceWith(eb.cloneNode(true)); newBtn.querySelector('.edit-book-btn').addEventListener('click', (function (n) { return function (e) { e.stopPropagation(); openEditBookModal(n); }; })(newName)); }
+-		if (db) { db.replaceWith(db.cloneNode(true)); newBtn.querySelector('.delete-book-btn').addEventListener('click', (function (n) { return function (e) { e.stopPropagation(); deleteBook(n); }; })(newName)); }
+-		if (rb) { rb.replaceWith(rb.cloneNode(true)); newBtn.querySelector('.book-relock-btn').addEventListener('click', (function (n) { return function (e) { e.stopPropagation(); relockBook(n); }; })(newName)); }
+ 	}
+ 
+ 	// Keep remembering it as the last open book under its new name
+@@ -333,9 +323,9 @@ async function doRenameBook(oldName, newName) {
+ 	// Update active book name if needed
+ 	if (activeBookName === oldName) {
+ 		activeBookName = newName;
+-		setSelectedBookLabel(newName);
+ 		setCollSectionCount(Object.keys(collections).length, newName);
+ 	}
++	if (selectedBookName === oldName) setSelectedBook(newName);
+ 	editingBookName = newName;
+ }
+ 
+@@ -412,7 +402,6 @@ async function doEncryptBook(bookName, password) {
+ 	if (btn) {
+ 		var meta = btn.querySelector('.book-meta');
+ 		if (meta) meta.textContent = cnt + ' collection' + (cnt !== 1 ? 's' : '') + ' \xb7 encrypted';
+-		injectRelockBtn(bookName);
+ 	}
+ 
+ 	// Sync active state
+@@ -421,6 +410,9 @@ async function doEncryptBook(bookName, password) {
+ 		isEncryptedVault = true;
+ 		vaultKey = info.key;
+ 	}
++
++	// The Lock button appears for a book that is now encrypted
++	updateBookActions();
+ 	showToast('"' + bookName + '" encrypted');
+ }
+ 
+@@ -448,9 +440,6 @@ async function doDecryptBook() {
+ 		var lk = btn.querySelector('.book-lock');
+ 		if (lk) lk.remove();
+ 
+-		var rb = btn.querySelector('.book-relock-btn');
+-		if (rb) rb.remove();
+-
+ 		var meta = btn.querySelector('.book-meta');
+ 		var cnt  = Object.keys(info.collections).length;
+ 
+@@ -464,6 +453,9 @@ async function doDecryptBook() {
+ 		vaultKey = null;
+ 	}
+ 
++	// There is nothing to lock any more
++	updateBookActions();
++
+ 	if (!isMultiBookMode)
+ 	{
+ 		info.isUnlocked  = true;
+diff --git a/Source/PasswordVault/javascript/vault/collections.js b/Source/PasswordVault/javascript/vault/collections.js
+index ad9c770..2b66573 100644
+--- a/Source/PasswordVault/javascript/vault/collections.js
++++ b/Source/PasswordVault/javascript/vault/collections.js
+@@ -30,7 +30,6 @@ function openAllCollections(btn) {
+ 	activeFile = '__all__';
+ 
+ 	// Reflect the live selection in the Collections header
+-	setSelectedCollectionLabel('All Passwords');
+ 
+ 	// Combine all entries from all collections into one array
+ 	var allEntries = getAllStampedEntries();
+@@ -88,7 +87,6 @@ function openCollection(filename, btn) {
+ 	panelTitle.textContent = displayName;
+ 
+ 	// Reflect the live selection in the Collections header
+-	setSelectedCollectionLabel(displayName);
+ 
+ 	// Show number of entries
+ 	panelCount.textContent = entries.length + ' password' + (entries.length === 1 ? '' : 's');
+@@ -213,7 +211,6 @@ async function deleteCollection(filename) {
+ 			newEntryBtn.classList.remove('visible');
+ 
+ 			// Reset the Collections header's "Selected:" line
+-			setSelectedCollectionLabel(null);
+ 		}
+ 
+ 		// Success feedback
+diff --git a/Source/PasswordVault/javascript/vault/loader.js b/Source/PasswordVault/javascript/vault/loader.js
+index 4b219be..ef76250 100644
+--- a/Source/PasswordVault/javascript/vault/loader.js
++++ b/Source/PasswordVault/javascript/vault/loader.js
+@@ -173,7 +173,6 @@ async function loadVaultFolderContents(vaultPath) {
+ 
+ 
+ 			// Update UI label
+-			bookNameEl.textContent = data.name;
+ 
+ 		// Single Encrypted Book
+ 		} 
+@@ -194,10 +193,10 @@ async function loadVaultFolderContents(vaultPath) {
+ 			};
+ 
+ 			// Show the book in the sidebar - collections load after unlock
+-			bookNameEl.textContent = data.name;
+ 			booksPanel.classList.add('visible');
+ 			booksList.innerHTML = '';
+ 			addBookBtn(data.name, true);
++			setSelectedBook(data.name);
+ 			dot.classList.add('on');
+ 			statusTxt.textContent = 'Encrypted book — unlock to load collections';
+ 			leftHint.style.display = '';
+@@ -300,14 +299,11 @@ async function rescanVaultFolder() {
+ 	subBooks.forEach(function (b) {
+ 		var info = bookHandles[b.name];
+  
+-		// Static lock icon only belongs on books that are encrypted AND still locked. 
+-		// Unlocked encrypted books get the clickable relock button instead - showing both would be redundant.
++		// The lock icon belongs on books that are encrypted AND still locked
+ 		var showStaticLock = info.isEncrypted && !info.isUnlocked;
+ 		addBookBtn(b.name, showStaticLock);
+  
+ 		if (info.isEncrypted && info.isUnlocked) {
+-			injectRelockBtn(b.name);
+-
+ 			// addBookBtn always writes the generic 'Encrypted' meta label.
+ 			// Override it with the real collection count, same as unlock.js does right after a successful unlock.
+ 			var meta = document.getElementById('book-meta-' + b.name);
+diff --git a/Source/PasswordVault/javascript/vault/vault-folder.js b/Source/PasswordVault/javascript/vault/vault-folder.js
+index 48dca63..abd2fd4 100644
+--- a/Source/PasswordVault/javascript/vault/vault-folder.js
++++ b/Source/PasswordVault/javascript/vault/vault-folder.js
+@@ -49,17 +49,6 @@ async function confirmLeaveVault() {
+ 	);
+ }
+ 
+-// What the page shows while there is no usable vault folder
+-function setNoFolderState(on) {
+-	rightEmptyTitle.textContent = on ? 'No vault folder set' : 'Select a collection';
+-	rightEmptyText.textContent  = on
+-		? 'Password Vault saves your passwords to your vault folder.'
+-		: 'Choose a file on the left to view its passwords.';
+-	rightEmptyChooseBtn.hidden = !on;
+-
+-	leftHint.innerHTML = on ? 'No vault folder set.' : 'Select a book to<br>load collections.';
+-}
+-
+ // Make vaultPath THE vault folder: remember it, drop whatever was open, load it.
+ async function useVaultFolder(vaultPath, message) {
+ 	await window.electronAPI.setDefaultPath(vaultPath);
+@@ -176,7 +165,7 @@ async function refreshVaultFolderSettings() {
+ 	vaultFolderPathEl.textContent = stored || 'No vault folder set';
+ 	vaultFolderPathEl.title = stored || '';
+ 	vaultFolderStatusEl.textContent =
+-		state === 'ok' ? 'Loaded' :
++		state === 'ok' ? 'Active' :
+ 		state === 'missing' ? 'Can\u2019t be found or read. It may have been moved, renamed or deleted.' :
+ 		'Choose or create a folder to start saving passwords.';
+ 
+diff --git a/Source/PasswordVault/styles/styles.css b/Source/PasswordVault/styles/styles.css
+index 68e84e6..b3b7b80 100644
+--- a/Source/PasswordVault/styles/styles.css
++++ b/Source/PasswordVault/styles/styles.css
+@@ -472,6 +472,46 @@ body.resizing-sidebar * { cursor: col-resize !important; }
+   transition: transform 0.15s;
+ }
+ .book-picker.open .book-picker-chevron { transform: rotate(180deg); }
++.book-picker-state { display: flex; flex-shrink: 0; color: var(--text-dim); }
++.book-picker-state[hidden] { display: none; }
++.book-picker-state svg { width: 13px; height: 13px; stroke: currentColor; }
++.book-picker-state.locked { color: var(--amber); }
++
++/* Edit / Lock for the selected book, right under the picker */
++.book-strip {
++  display: grid;
++  grid-template-columns: 1fr 1fr;
++  gap: 6px;
++  margin-top: 8px;
++}
++.book-strip[hidden] { display: none; }
++.book-strip.single .book-strip-btn { grid-column: 1 / -1; }
++.book-strip-btn {
++  display: flex;
++  align-items: center;
++  justify-content: center;
++  gap: 6px;
++  padding: 6px 8px;
++  min-width: 0;
++  border-radius: 8px;
++  border: 1px solid var(--border);
++  background: var(--surface);
++  color: var(--text-muted);
++  font-family: var(--mono);
++  font-size: 11px;
++  letter-spacing: 0.08em;
++  text-transform: uppercase;
++  cursor: pointer;
++  transition: border-color 0.13s, background 0.13s, color 0.13s;
++}
++.book-strip-btn[hidden] { display: none; }
++.book-strip-btn svg { width: 13px; height: 13px; stroke: currentColor; flex-shrink: 0; }
++.book-strip-icon { display: flex; }
++.book-strip-btn:hover { border-color: var(--amber); color: var(--amber); background: var(--amber-dim); }
++.book-strip-btn:focus-visible { outline: 1px solid var(--amber); outline-offset: 1px; }
++/* Unlock is the thing to do next for a locked book, so it stands out */
++.book-strip-btn.primary { border-color: var(--amber); color: var(--amber); background: var(--amber-dim); }
++.book-strip-btn.primary:hover { background: var(--amber-mid); }
+ 
+ /* Nothing to choose from yet (no vault folder loaded): a plain label, not a control */
+ .book-picker:not(:has(.books-panel.visible)) .book-picker-btn {
+@@ -500,8 +540,6 @@ body.resizing-sidebar * { cursor: col-resize !important; }
+   overflow: hidden;
+ }
+ .book-picker.open .books-panel.visible { display: flex; }
+-/* rows fade their hover buttons into the row colour, so tell them what it is here */
+-.books-panel .book-btn { --row-base: var(--surface2); }
+ 
+ .books-panel-head {
+   display: flex;
+@@ -549,31 +587,6 @@ body.resizing-sidebar * { cursor: col-resize !important; }
+ }
+ #newBookBtn svg, #newCollBtn svg { width: 11px; height: 11px; }
+ 
+-/* Chevron button shared by both collapsible section headers */
+-.panel-collapse-btn {
+-  display: flex;
+-  align-items: center;
+-  justify-content: center;
+-  width: 20px;
+-  height: 20px;
+-  border-radius: 4px;
+-  border: none;
+-  background: transparent;
+-  color: var(--text-dim);
+-  padding: 0;
+-  flex-shrink: 0;
+-  transition: background 0.13s, color 0.13s, transform 0.16s;
+-}
+-.panel-collapse-btn svg { width: 13px; height: 13px; stroke: currentColor; transition: transform 0.16s; }
+-.coll-section-head:hover .panel-collapse-btn {
+-  color: var(--text);
+-  background: var(--surface);
+-}
+-/* Rotate chevron to point sideways ("collapsed") when the section is closed */
+-.coll-section-head[aria-expanded="false"] .panel-collapse-btn svg {
+-  transform: rotate(-90deg);
+-}
+-
+ .books-list {
+   overflow-y: auto;
+   padding: 0 6px 6px;
+@@ -590,9 +603,6 @@ body.resizing-sidebar * { cursor: col-resize !important; }
+ }
+ 
+ .book-btn {
+-  /* Colors the hover buttons' fade needs to match this row (see .book-actions) */
+-  --row-base: var(--bg);
+-  --row-tint: transparent;
+   position: relative;
+   width: 100%;
+   display: flex;
+@@ -610,69 +620,12 @@ body.resizing-sidebar * { cursor: col-resize !important; }
+   text-align: left;
+   transition: all 0.13s;
+ }
+-.book-btn:hover { --row-base: var(--surface); background: var(--surface); border-color: var(--border); color: var(--text); }
+-/* Edit / delete buttons. They float over the right end of the row instead of
+-   taking up space in it, so names can run nearly to the edge. On hover they
+-   appear on top of the name, which fades out underneath them. The background
+-   is the row's own color (opaque base + its tint) so it blends in seamlessly. */
+-.book-actions {
+-  position: absolute;
+-  top: 0;
+-  bottom: 0;
+-  right: 8px;
+-  display: flex;
+-  align-items: center;
+-  gap: 2px;
+-  padding-left: 18px;
+-  background:
+-    linear-gradient(to right, transparent, var(--row-tint) 18px),
+-    linear-gradient(to right, transparent, var(--row-base) 18px);
+-  opacity: 0;
+-  transition: opacity 0.13s;
+-  pointer-events: none;
+-}
+-/* Keyboard users: when one of the icons has focus, show them (and ring the focused one) */
+-.book-btn:has(:focus-visible) .book-actions,
++.book-btn:hover { background: var(--surface); border-color: var(--border); color: var(--text); }
++/* Keyboard users: when a collection's icon has focus, show the icons (and ring the focused one) */
+ .coll-btn:has(:focus-visible) .coll-actions { opacity: 1; pointer-events: auto; }
+-.book-action-btn:focus-visible,
+ .coll-action-btn:focus-visible { outline: 1px solid var(--amber); outline-offset: 1px; }
+ 
+-/* Keep the lock / relock icon at the right edge visible: sit left of it */
+-.book-btn:has(.book-lock) .book-actions { right: calc(8px + 14px + 9px); }
+-.book-btn:has(.book-relock-btn) .book-actions { right: calc(8px + 24px + 9px); }
+-.book-btn:hover .book-actions {
+-  opacity: 1;
+-  pointer-events: all;
+-}
+-.book-action-btn {
+-  display: flex;
+-  align-items: center;
+-  justify-content: center;
+-  width: 24px;
+-  height: 24px;
+-  border-radius: 4px;
+-  border: 1px solid transparent;
+-  background: transparent;
+-  cursor: pointer;
+-  color: var(--text-dim);
+-  padding: 0;
+-  transition: all 0.13s;
+-  flex-shrink: 0;
+-}
+-.book-action-btn:hover {
+-  border-color: var(--amber);
+-  color: var(--amber);
+-  background: var(--amber-dim);
+-}
+-.book-action-btn.del:hover {
+-  border-color: rgba(224,85,85,0.4);
+-  color: #e05555;
+-  background: rgba(224,85,85,0.08);
+-}
+-.book-action-btn svg { width: 14px; height: 14px; stroke: currentColor; }
+ .book-btn.active {
+-  --row-base: var(--bg);
+-  --row-tint: var(--amber-dim);
+   background: var(--amber-dim);
+   border-color: var(--amber);
+   color: var(--amber);
+@@ -702,36 +655,11 @@ body.resizing-sidebar * { cursor: col-resize !important; }
+ }
+ .book-lock svg { width: 12px; height: 12px; stroke: currentColor; }
+ 
+-/* Relock button — appears on unlocked encrypted book rows */
+-.book-relock-btn {
+-  display: flex;
+-  align-items: center;
+-  justify-content: center;
+-  width: 24px;
+-  height: 24px;
+-  border-radius: 4px;
+-  border: 1px solid transparent;
+-  background: transparent;
+-  cursor: pointer;
+-  color: var(--text-dim);
+-  flex-shrink: 0;
+-  transition: all 0.13s;
+-  padding: 0;
+-}
+-.book-relock-btn:hover {
+-  border-color: rgba(232,162,48,0.4);
+-  color: var(--amber);
+-  background: var(--amber-dim);
+-}
+-.book-relock-btn svg { width: 14px; height: 14px; stroke: currentColor; }
+-
+ /* Collections sub-section head */
+ .coll-section-head {
+   padding: 8px 16px 4px;
+   display: none;
+   flex-shrink: 0;
+-  cursor: pointer;
+-  user-select: none;
+ }
+ .coll-section-head.visible { display: block; }
+ .coll-section-head-row {
+@@ -739,7 +667,6 @@ body.resizing-sidebar * { cursor: col-resize !important; }
+   align-items: center;
+   gap: 8px;
+ }
+-.coll-section-head:hover .coll-section-label { color: var(--text-muted); }
+ .coll-section-titles {
+   flex: 1;
+   min-width: 0;
+@@ -754,7 +681,6 @@ body.resizing-sidebar * { cursor: col-resize !important; }
+   letter-spacing: 0.18em;
+   text-transform: uppercase;
+   color: var(--secondary-accent);
+-  transition: color 0.13s;
+   white-space: nowrap;
+   flex-shrink: 0;
+ }
+@@ -766,32 +692,10 @@ body.resizing-sidebar * { cursor: col-resize !important; }
+   overflow: hidden;
+   text-overflow: ellipsis;
+ }
+-.coll-section-name {
+-  display: none;
+-  font-size: 11px;
+-  font-weight: 600;
+-  color: var(--text-muted);
+-  margin-top: 1px;
+-  white-space: nowrap;
+-  overflow: hidden;
+-  text-overflow: ellipsis;
+-}
+-.coll-section-name.visible {
+-  display: block;
+-}
+-
+ .coll-list {
+   flex: 1;
+   overflow-y: auto;
+   padding: 8px;
+-  transition: flex 0.18s ease, padding 0.18s ease, opacity 0.14s ease;
+-}
+-.coll-list.panel-collapsed {
+-  flex: 0 0 0;
+-  padding-top: 0;
+-  padding-bottom: 0;
+-  opacity: 0;
+-  overflow: hidden;
+ }
+ 
+ .left-hint {
+@@ -867,8 +771,7 @@ body.resizing-sidebar * { cursor: col-resize !important; }
+ .coll-btn.all-btn:hover { background: var(--surface); color: var(--text); }
+ .coll-btn.all-btn.active { background: var(--amber-dim); border-color: var(--amber); color: var(--amber); }
+ 
+-/* Collection action buttons (rename / delete). Same approach as .book-actions:
+-   floated over the right end of the row, with the name fading out beneath. */
++/* Collection action buttons (rename / delete): floated over the right end of the row, with the name fading out beneath. */
+ .coll-actions {
+   position: absolute;
+   top: 0;
+@@ -1776,7 +1679,7 @@ body.reordering-attr * { cursor: grabbing !important; }
+   color: var(--text-muted);
+ }
+ .vault-folder-status:empty { display: none; }
+-.vault-folder-card[data-state="ok"] .vault-folder-status { color: var(--success); }
++.vault-folder-card[data-state="ok"] .vault-folder-status { color: var(--amber); }
+ .vault-folder-card[data-state="missing"] { border-color: rgba(224,85,85,0.45); }
+ .vault-folder-card[data-state="missing"] .vault-folder-status { color: #e05555; }
+ .settings-action-btn:disabled { opacity: 0.6; cursor: default; }
+@@ -2304,3 +2207,22 @@ body.reordering-attr * { cursor: grabbing !important; }
+     left: 12px;
+   }
+ }
++
++/* ── Delete section at the bottom of the Edit Book modal ── */
++.danger-zone {
++  display: flex;
++  align-items: center;
++  gap: 14px;
++  margin-top: 4px;
++  padding-top: 16px;
++  border-top: 1px solid var(--divider);
++}
++.danger-zone-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
++.danger-zone-title { font-size: 13px; font-weight: 700; color: var(--text); }
++.danger-zone-sub { font-size: 12px; line-height: 1.5; color: var(--text-muted); }
++.danger-zone-btn {
++  flex-shrink: 0;
++  border-color: rgba(224,85,85,0.35);
++  color: #e05555;
++}
++.danger-zone-btn:hover { border-color: #e05555; background: rgba(224,85,85,0.1); color: #e05555; }
+-- 
+2.43.0
+

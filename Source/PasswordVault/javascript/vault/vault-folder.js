@@ -1,0 +1,186 @@
+// ═══════════════════════════════
+// VAULT / VAULT-FOLDER - choosing, creating and changing the vault folder
+// The one place that knows how to point the app at a folder. Used by the
+// Vault Folder section in Settings, the "no vault folder" prompt and the
+// empty-state button, so they all behave the same way.
+// ═══════════════════════════════
+
+var vaultFolderBusy = false;
+
+// Last segment of a path, for messages
+function folderLabel(p) {
+	return String(p || '').split(/[\/\\]/).filter(Boolean).pop() || String(p || '');
+}
+
+// Wrap an action so only one runs at a time and a failure becomes a readable toast.
+// The wrapped action resolves to true when the vault folder was changed, false if
+// the person backed out (or it failed).
+function guardedFolderAction(action) {
+	return async function () {
+		if (vaultFolderBusy) return false;
+		vaultFolderBusy = true;
+
+		try {
+			return !!(await action());
+		} catch (err) {
+			showToast('Could not set up the vault folder: ' + ((err && err.message) || 'unknown error'));
+			return false;
+		} finally {
+			vaultFolderBusy = false;
+		}
+	};
+}
+
+// Encrypted books that are unlocked right now (plain books hold nothing secret in memory)
+function anyBookUnlocked() {
+	return Object.keys(bookHandles).some(function (name) {
+		return bookHandles[name].isEncrypted && bookHandles[name].isUnlocked;
+	});
+}
+
+// Changing folders locks everything that is open, so say so first
+async function confirmLeaveVault() {
+	if (!anyBookUnlocked()) return true;
+
+	return showConfirm(
+		'Change vault folder?',
+		'Every book that is currently unlocked will be locked again.',
+		'Change folder'
+	);
+}
+
+// Make vaultPath THE vault folder: remember it, drop whatever was open, load it.
+async function useVaultFolder(vaultPath, message) {
+	await window.electronAPI.setDefaultPath(vaultPath);
+
+	resetVaultState();
+	setNoFolderState(false);
+	closeFolderSetupModal();
+	statusTxt.textContent = 'Loading vault folder…';
+
+	await loadFromElectronPath(vaultPath);
+	if (message) showToast(message);
+}
+
+// "Create automatically": Documents/Password Vault
+var createVaultFolderAutomatically = guardedFolderAction(async function () {
+	if (!(await confirmLeaveVault())) return false;
+
+	var result = await window.electronAPI.createDefaultVault();
+	if (result.error) throw new Error(result.error);
+
+	await useVaultFolder(result.path, result.existed
+		? 'Using your existing \u201c' + folderLabel(result.path) + '\u201d folder'
+		: 'Vault folder created: ' + folderLabel(result.path));
+	return true;
+});
+
+// Pick a location, then create a "Password Vault" folder inside it
+var createVaultFolderAtChosenLocation = guardedFolderAction(async function () {
+	var parent = await window.vault.openFolder();
+	if (!parent) return false;
+
+	if (!(await confirmLeaveVault())) return false;
+
+	var result = await window.electronAPI.createVaultFolderIn(parent);
+	if (result.error) throw new Error(result.error);
+
+	await useVaultFolder(result.path, result.existed
+		? 'Using the existing \u201c' + folderLabel(result.path) + '\u201d folder in ' + folderLabel(parent)
+		: 'Vault folder created in ' + folderLabel(parent));
+	return true;
+});
+
+// Use a folder that already exists (an existing vault folder, or an empty one)
+var chooseExistingVaultFolder = guardedFolderAction(async function () {
+	var chosen = await window.vault.openFolder();
+	if (!chosen) return false;
+
+	var name = folderLabel(chosen);
+
+	if (chosen === _electronVaultPath) {
+		showToast('\u201c' + name + '\u201d is already your vault folder');
+		return false;
+	}
+
+	// Every sub-folder of the vault folder becomes a password book, so a folder full of
+	// unrelated things (Documents, Downloads...) is almost never what was meant.
+	var info = await window.electronAPI.describeFolder(chosen);
+
+	if (info && info.state === 'unrecognised') {
+		var go = await showConfirm(
+			'Use this folder?',
+			'\u201c' + name + '\u201d doesn\u2019t look like a vault folder. Every folder inside it would show up as a password book.\n\nTip: to start fresh, use \u201cCreate new folder\u201d instead.',
+			'Use anyway'
+		);
+		if (!go) return false;
+	}
+
+	if (!(await confirmLeaveVault())) return false;
+
+	await useVaultFolder(chosen, 'Vault folder set to \u201c' + name + '\u201d');
+	return true;
+});
+
+// Forget the vault folder. Nothing on disk is touched.
+var disconnectVaultFolder = guardedFolderAction(async function () {
+	var ok = await showConfirm(
+		'Disconnect vault folder?',
+		'Password Vault will forget this folder and lock any open books. Your passwords stay on disk, untouched, and you can connect the folder again at any time.',
+		'Disconnect'
+	);
+	if (!ok) return false;
+
+	await window.electronAPI.setDefaultPath(null);
+
+	resetVaultState();
+	setNoFolderState(true);
+	refreshVaultFolderSettings();
+	showToast('Vault folder disconnected');
+	return false; // nothing new is loaded
+});
+
+
+// ═══════════════════════════════
+// Vault Folder section in Settings, and the empty-state button
+// ═══════════════════════════════
+
+var vaultFolderCard = document.getElementById('vaultFolderCard');
+var vaultFolderPathEl = document.getElementById('vaultFolderPath');
+var vaultFolderStatusEl = document.getElementById('vaultFolderStatus');
+var vaultFolderChangeBtn = document.getElementById('vaultFolderChange');
+var vaultFolderCreateBtn = document.getElementById('vaultFolderCreate');
+var vaultFolderDisconnectBtn = document.getElementById('vaultFolderDisconnect');
+
+// Show the saved folder, and whether it could actually be loaded
+async function refreshVaultFolderSettings() {
+	if (!vaultFolderCard) return;
+
+	var stored = null;
+	try { stored = await window.electronAPI.getDefaultPath(); } catch (_) { /* leave it as "not set" */ }
+
+	var state = !stored ? 'none' : (_electronVaultPath === stored ? 'ok' : 'missing');
+
+	vaultFolderCard.dataset.state = state;
+	vaultFolderPathEl.textContent = stored || 'No vault folder set';
+	vaultFolderPathEl.title = stored || '';
+	vaultFolderStatusEl.textContent =
+		state === 'ok' ? 'Active' :
+		state === 'missing' ? 'Can\u2019t be found or read. It may have been moved, renamed or deleted.' :
+		'Choose or create a folder to start saving passwords.';
+
+	vaultFolderDisconnectBtn.hidden = !stored;
+}
+
+vaultFolderChangeBtn.addEventListener('click', chooseExistingVaultFolder);
+vaultFolderCreateBtn.addEventListener('click', createVaultFolderAtChosenLocation);
+vaultFolderDisconnectBtn.addEventListener('click', disconnectVaultFolder);
+
+// "Set up vault folder" in the empty state goes to the Settings section
+rightEmptyChooseBtn.addEventListener('click', function () {
+	var settingsBtn = document.getElementById('settingsBtn');
+	if (settingsBtn) settingsBtn.click();
+
+	var section = document.getElementById('settingsVaultFolderSection');
+	if (section) section.scrollIntoView({ block: 'start' });
+});

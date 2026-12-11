@@ -7,8 +7,6 @@
 // paths now, so that database is never read; remove it if it's still there.
 try { indexedDB.deleteDatabase('pwvault_prefs'); } catch (_) { /* nothing to clean up */ }
 
-// localStorage key for the default folder's display name
-var LS_DEFAULT_NAME = 'pwvault_default_name';
 var APP_SETTINGS_KEY = 'pwvault_app_settings';
 
 var APP_THEMES = ['classic', 'aurora', 'ember', 'forest', 'midnight', 'manilla'];
@@ -81,11 +79,48 @@ function normalizeAppSettings(raw) {
 	return out;
 }
 
-// All three helpers swallow errors - localStorage can be blocked by private-browsing
-// policies, and a missing name is a cosmetic issue, not a functional one.
-function saveDefaultName(name) { try { localStorage.setItem(LS_DEFAULT_NAME, name); } catch (_) {} }
-function getDefaultName() { try { return localStorage.getItem(LS_DEFAULT_NAME); } catch (_) { return null; } }
-function clearDefaultName() { try { localStorage.removeItem(LS_DEFAULT_NAME); } catch (_) {} }
+// ═══════════════════════════════
+// LAST OPEN BOOK
+// Which password book was open last, so it can be opened again at launch.
+// It is stored together with the vault folder it came from, because a book name only
+// means something inside its own folder. Only the NAME is kept: never a key or any
+// contents, so an encrypted book still asks for its password.
+// ═══════════════════════════════
+
+var LS_LAST_BOOK = 'pwvault_last_book';
+
+function readLastBook() {
+	try {
+		var v = JSON.parse(localStorage.getItem(LS_LAST_BOOK));
+		if (v && typeof v.vaultPath === 'string' && typeof v.bookName === 'string' && v.bookName) return v;
+	} catch (e) { /* unreadable: treat as nothing remembered */ }
+	return null;
+}
+
+function saveLastBook(vaultPath, bookName) {
+	if (!vaultPath || !bookName) return;
+	try { localStorage.setItem(LS_LAST_BOOK, JSON.stringify({ vaultPath: vaultPath, bookName: bookName })); } catch (e) { /* storage full or blocked: not worth failing over */ }
+}
+
+// The remembered book for THIS vault folder, or null
+function getLastBook(vaultPath) {
+	var v = readLastBook();
+	return (v && vaultPath && v.vaultPath === vaultPath) ? v.bookName : null;
+}
+
+function clearLastBook() {
+	try { localStorage.removeItem(LS_LAST_BOOK); } catch (e) { /* ignore */ }
+}
+
+// A book was deleted: forget it if it was the remembered one
+function forgetLastBook(vaultPath, bookName) {
+	if (getLastBook(vaultPath) === bookName) clearLastBook();
+}
+
+// A book was renamed: keep remembering it under its new name
+function renameLastBook(vaultPath, oldName, newName) {
+	if (getLastBook(vaultPath) === oldName) saveLastBook(vaultPath, newName);
+}
 
 function applyAppTheme(themeName) {
 	var name = (themeName || 'classic').toString().trim().toLowerCase();

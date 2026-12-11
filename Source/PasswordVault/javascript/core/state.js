@@ -16,7 +16,9 @@ var _electronVaultPath = null;
 // Multi book mode
 var isMultiBookMode = false;
 var bookHandles = {};   // bookName -> { path, isEncrypted, isUnlocked, key, salt, collections }
-var activeBookName = null; // currently selected book name
+var activeBookName = null; // book whose collections are on screen (unlocked)
+var selectedBookName = null; // book chosen in the book picker. Same as activeBookName, except an encrypted
+                             // book can be selected while still locked (nothing decrypted is on screen)
 var unlockingBookName = null; // book name currently pending unlock
 
 // Startup / default folder

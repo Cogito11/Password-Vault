@@ -5,6 +5,7 @@ const path = require('path');
 const { writeFileAtomic } = require('./fs-atomic');
 const { createUpdater, registerUpdaterIpc } = require('./updater');
 const { createTrayController } = require('./tray');
+const { createVaultLocation, isIgnoredFolder } = require('./vault-location');
 
 const configPath = path.join(app.getPath('userData'), 'vault-config.json');
 
@@ -49,11 +50,6 @@ function setConfig(key, val) {
   const conf = getConfig();
   conf[key] = val;
   writeFileAtomic(configPath, JSON.stringify(conf));
-}
-
-// Folders that should never be treated as password books
-function isIgnoredFolder(name) {
-  return name.startsWith('.') || name === '$RECYCLE.BIN' || name === 'System Volume Information' || name === 'node_modules';
 }
 
 let mainWindow = null;
@@ -226,12 +222,21 @@ app.whenReady().then(() => {
     setConfig('defaultVaultPath', targetPath);
   });
 
-  ipcMain.handle('create-default-vault', async () => {
-    const vaultPath = path.join(app.getPath('documents'), 'Password Vault');
-    fs.mkdirSync(vaultPath, { recursive: true }); // no-op if it already exists
-    setConfig('defaultVaultPath', vaultPath);     // Remember it for next time
-    return vaultPath;
-  });
+  // Creating the vault folder. None of these remember it as THE vault folder: the page
+  // does that (set-default-path) once it has checked it can use the folder, so
+  // cancelling part way never leaves the config pointing somewhere new.
+  const vaultLocation = createVaultLocation({ app, fs });
+
+  // Turns a thrown error into { error } so the page gets a readable message
+  const attempt = (fn) => {
+    try { return fn(); }
+    catch (e) { return { error: (e && e.message) || 'Something went wrong.' }; }
+  };
+
+  ipcMain.handle('get-auto-vault-path', () => vaultLocation.autoPath());
+  ipcMain.handle('create-default-vault', () => attempt(() => vaultLocation.createAutomatically()));
+  ipcMain.handle('create-vault-folder-in', (event, parentDir) => attempt(() => vaultLocation.createIn(parentDir)));
+  ipcMain.handle('describe-folder', (event, dir) => vaultLocation.describe(dir));
 
   ipcMain.handle('open-folder', async () => {
     const result = await dialog.showOpenDialog({ properties: ['openDirectory'] });

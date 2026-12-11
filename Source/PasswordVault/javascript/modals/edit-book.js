@@ -88,6 +88,15 @@ function buildEditBookBody(isEnc, isUnlocked, bookName) {
 		html += '</div></div>';
 	}
 
+	// Deleting lives here, not on the book rows: it takes a deliberate trip into Edit and then a confirmation
+	html += '<div class="danger-zone">';
+	html += '<div class="danger-zone-text">';
+	html += '<div class="danger-zone-title">Delete this book</div>';
+	html += '<div class="danger-zone-sub">Permanently removes the book and its collections. This can\u2019t be undone.</div>';
+	html += '</div>';
+	html += '<button type="button" class="mini-btn danger-zone-btn" id="ebDeleteBtn">Delete book\u2026</button>';
+	html += '</div>';
+
 	editBookBody.innerHTML = html;
 	wireEditBookListeners(isEnc, isUnlocked);
 }
@@ -96,6 +105,12 @@ function buildEditBookBody(isEnc, isUnlocked, bookName) {
 function wireEditBookListeners(isEnc, isUnlocked) {
 	var nameInput = document.getElementById('ebNameInput');
 	if (nameInput) nameInput.addEventListener('input', validateEditBook);
+
+	// Delete asks for its own confirmation; the modal closes only if the book is really gone
+	var deleteBtn = document.getElementById('ebDeleteBtn');
+	if (deleteBtn) deleteBtn.addEventListener('click', async function () {
+		if (await deleteBook(editingBookName)) editBookOverlay.classList.remove('open');
+	});
 
 	if (isEnc && isUnlocked) 
 	{

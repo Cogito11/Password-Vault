@@ -30,7 +30,6 @@ function openAllCollections(btn) {
 	activeFile = '__all__';
 
 	// Reflect the live selection in the Collections header
-	setSelectedCollectionLabel('All Passwords');
 
 	// Combine all entries from all collections into one array
 	var allEntries = getAllStampedEntries();
@@ -88,7 +87,6 @@ function openCollection(filename, btn) {
 	panelTitle.textContent = displayName;
 
 	// Reflect the live selection in the Collections header
-	setSelectedCollectionLabel(displayName);
 
 	// Show number of entries
 	panelCount.textContent = entries.length + ' password' + (entries.length === 1 ? '' : 's');
@@ -213,7 +211,6 @@ async function deleteCollection(filename) {
 			newEntryBtn.classList.remove('visible');
 
 			// Reset the Collections header's "Selected:" line
-			setSelectedCollectionLabel(null);
 		}
 
 		// Success feedback

@@ -5,9 +5,10 @@
 // ═══════════════════════════════ */
 
 
-// Handle a click on a book button in the sidebar
-// Loads plain books immediately; shows unlock modal for encrypted books
-async function selectBook(bookName, btn) {
+// Handle a click on a book in the book picker
+// Opens plain books straight away. An encrypted book is selected (shown locked, with an
+// Unlock button) and the password prompt opens, unless options.prompt is false.
+async function selectBook(bookName, btn, options) {
 	
 	// Lookup metadata for this book
 	var info = bookHandles[bookName];
@@ -25,9 +26,58 @@ async function selectBook(bookName, btn) {
 		return;
 	}
 
-	// Otherwise, book is encrypted and locked, prompt unlock modal
+	// Otherwise the book is encrypted and locked: select it, so Unlock and Edit are right
+	// there even if the prompt is dismissed, and ask for the password
+	showLockedBook(bookName);
+	if (!(options && options.prompt === false)) promptUnlock(bookName);
+}
+
+// Ask for the password of a locked book
+function promptUnlock(bookName) {
 	unlockingBookName = bookName;
 	openVaultUnlockModal(bookName);
+}
+
+// Select a book without showing any of its contents: used for locked books.
+// Takes whatever book was on screen off the screen, decrypted data included.
+function showLockedBook(bookName) {
+	clearDecryptedView();
+
+	activeBookName = null;
+	collections = {};
+	vaultKey = null;
+	isEncryptedVault = false;
+	activeFile = null;
+
+	collList.innerHTML = '';
+	leftHint.style.display = '';
+	rightPanel.style.display = 'none';
+	rightEmpty.style.display = '';
+	newCollBtn.classList.add('hidden');
+	setCollSectionCount(0, null);
+
+	setSelectedBook(bookName);
+
+	// Selecting it counts as the last book used, even if the prompt is dismissed
+	if (isMultiBookMode) saveLastBook(_electronVaultPath, bookName);
+}
+
+// Open the book that was open when the app was last used (see saveLastBook in db.js).
+// A plain book opens straight away. An encrypted one is selected but stays locked, with
+// its Unlock button ready, so the app never opens on a password prompt.
+// Nothing happens if it no longer exists, so the picker just shows "Select a book".
+async function restoreLastBook() {
+	var name = getLastBook(_electronVaultPath);
+	if (!name || !bookHandles[name]) return;
+
+	var btn = findByData(booksList, 'book', name);
+	if (!btn) return;
+
+	try {
+		await selectBook(name, btn, { prompt: false });
+	} catch (err) {
+		// Couldn't read it: leave nothing selected rather than blocking start-up
+	}
 }
 
 // Make a book the active one
@@ -41,6 +91,9 @@ function activateBook(bookName, btn) {
 
 	// Set global active book state
 	activeBookName = bookName;
+
+	// Remember it so the next launch opens this book again
+	if (isMultiBookMode) saveLastBook(_electronVaultPath, bookName);
 
 	var info = bookHandles[bookName];
 
@@ -57,7 +110,7 @@ function activateBook(bookName, btn) {
 	// Update header subtitles: which book is selected, and how many
 	// collections it has (buildSidebar doesn't touch these in multi-book
 	// mode, since that branch is single-book-only)
-	setSelectedBookLabel(bookName);
+	setSelectedBook(bookName);
 	setCollSectionCount(results.length, bookName);
 
 	buildSidebar(results);
@@ -81,7 +134,7 @@ function activateBook(bookName, btn) {
 }
 
 // Relock a book, wipe key and sensitive data from memory
-// Also resets UI if the book was active
+// If it was the book on screen it stays selected, now showing as locked
 function relockBook(bookName, options) {
 	var info = bookHandles[bookName];
 	// Only applies to encrypted books
@@ -103,54 +156,15 @@ function relockBook(bookName, options) {
 			lk.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>';
 			btn.appendChild(lk);
 		}
-
-		// Remove relock button since its now locked
-		var rb = btn.querySelector('.book-relock-btn');
-		if (rb) rb.remove();
 	}
 
 	// Update metadata label
 	var meta = document.getElementById('book-meta-' + bookName);
 	if (meta) meta.textContent = 'Encrypted';
 
-	// If this book was active, reset entire UI state
-	if (activeBookName === bookName) {
-		// Take its decrypted entries (and anything half-typed) off the screen too
-		clearDecryptedView();
-
-		activeBookName = null;
-		collections = {};
-		vaultKey = null;
-		isEncryptedVault = false;
-		activeFile = null;
-		collList.innerHTML = '';
-		leftHint.style.display = '';
-		rightPanel.style.display = 'none';
-		rightEmpty.style.display = '';
-		newCollBtn.classList.add('hidden');
-		collSectionName.textContent = 'Select a book above';
-		setSelectedBookLabel(null);
-		setCollSectionCount(0, null);
-		if (btn) btn.classList.remove('active');
-	} 
-	else if (!isMultiBookMode) 
-	{
-		// single book mode reset
-		clearDecryptedView();
-
-		collections = {};
-		vaultKey = null;
-		isEncryptedVault = false;
-		activeFile = null;
-		collList.innerHTML = '';
-		leftHint.style.display = '';
-		rightPanel.style.display = 'none';
-		rightEmpty.style.display = '';
-		newCollBtn.classList.add('hidden');
-		booksPanel.classList.add('visible');
-		collSectionName.textContent = 'Select a book above';
-		setSelectedBookLabel(null);
-		setCollSectionCount(0, null);
+	// If this book was on screen (or it is the only book), keep it selected but show it locked
+	if (activeBookName === bookName || selectedBookName === bookName || !isMultiBookMode) {
+		showLockedBook(bookName);
 	}
 
 	// Notify user (callers locking several books at once show one summary instead)
@@ -158,6 +172,7 @@ function relockBook(bookName, options) {
 }
 
 // Permanently delete a book and the files this app created in it.
+// Resolves to true if the book was deleted. Called from the Edit Book modal.
 //
 // A "book" is just a folder, and the folder may hold things that aren't ours.
 // So this never deletes recursively: if anything other than vault files is in
@@ -165,14 +180,14 @@ function relockBook(bookName, options) {
 // files are removed, followed by the (then empty) folder.
 async function deleteBook(bookName) {
 	var info = bookHandles[bookName];
-	if (!info) return;
+	if (!info) return false;
 
 	var contents;
 	try {
 		contents = inspectBookFolder(info.path);
 	} catch (err) {
 		showToast('Error: ' + err.message);
-		return;
+		return false;
 	}
 
 	if (contents.others.length) {
@@ -183,7 +198,7 @@ async function deleteBook(bookName) {
 			'OK',
 			{ hideCancel: true }
 		);
-		return;
+		return false;
 	}
 
 	var collCount = Object.keys(info.collections || {}).length;
@@ -197,7 +212,7 @@ async function deleteBook(bookName) {
 	}
 
 	var confirmed = await showConfirm('Delete Book', msg);
-	if (!confirmed) return;
+	if (!confirmed) return false;
 
 	try {
 		// Remove our own files, then the folder itself (fails safely if it isn't empty)
@@ -208,6 +223,7 @@ async function deleteBook(bookName) {
 
 		// Remove from memory
 		delete bookHandles[bookName];
+		forgetLastBook(_electronVaultPath, bookName);
 		notifyVaultCleared();
 
 		// Remove button from UI
@@ -243,14 +259,17 @@ async function deleteBook(bookName) {
 			rightEmpty.style.display = '';
 
 			newCollBtn.classList.add('hidden');
-			collSectionName.textContent = 'Select a book above';
-			setSelectedBookLabel(null);
 			setCollSectionCount(0, null);
 		}
 
+		// The book may have been selected without being open (a locked one)
+		if (selectedBookName === bookName) setSelectedBook(null);
+
 		showToast('"' + bookName + '" deleted');
+		return true;
 	} catch (err) {
 		showToast('Error: ' + err.message);
+		return false;
 	}
 }
 
@@ -268,7 +287,11 @@ async function doRenameBook(oldName, newName) {
 
 	if (!isMultiBookMode) 
 	{
+		// The book IS the vault folder here, so the saved path has to follow the rename
+		// or the next launch would look for the old name
 		_electronVaultPath = newPath;
+		await window.electronAPI.setDefaultPath(newPath);
+		refreshVaultFolderSettings();
 	}
 
 	bookHandles[newName] = info;
@@ -290,24 +313,19 @@ async function doRenameBook(oldName, newName) {
 		var newBtn = btn.cloneNode(true);
 		btn.parentNode.replaceChild(newBtn, btn);
 
-		// Reattach events
+		// Reattach the click (the row's only behaviour)
 		newBtn.addEventListener('click', (function (n, b) { return function () { selectBook(n, b); }; })(newName, newBtn));
-		
-		var eb = newBtn.querySelector('.edit-book-btn');
-		var db = newBtn.querySelector('.delete-book-btn');
-		var rb = newBtn.querySelector('.book-relock-btn');
-		
-		if (eb) { eb.replaceWith(eb.cloneNode(true)); newBtn.querySelector('.edit-book-btn').addEventListener('click', (function (n) { return function (e) { e.stopPropagation(); openEditBookModal(n); }; })(newName)); }
-		if (db) { db.replaceWith(db.cloneNode(true)); newBtn.querySelector('.delete-book-btn').addEventListener('click', (function (n) { return function (e) { e.stopPropagation(); deleteBook(n); }; })(newName)); }
-		if (rb) { rb.replaceWith(rb.cloneNode(true)); newBtn.querySelector('.book-relock-btn').addEventListener('click', (function (n) { return function (e) { e.stopPropagation(); relockBook(n); }; })(newName)); }
 	}
+
+	// Keep remembering it as the last open book under its new name
+	renameLastBook(_electronVaultPath, oldName, newName);
 
 	// Update active book name if needed
 	if (activeBookName === oldName) {
 		activeBookName = newName;
-		setSelectedBookLabel(newName);
 		setCollSectionCount(Object.keys(collections).length, newName);
 	}
+	if (selectedBookName === oldName) setSelectedBook(newName);
 	editingBookName = newName;
 }
 
@@ -384,7 +402,6 @@ async function doEncryptBook(bookName, password) {
 	if (btn) {
 		var meta = btn.querySelector('.book-meta');
 		if (meta) meta.textContent = cnt + ' collection' + (cnt !== 1 ? 's' : '') + ' \xb7 encrypted';
-		injectRelockBtn(bookName);
 	}
 
 	// Sync active state
@@ -393,6 +410,9 @@ async function doEncryptBook(bookName, password) {
 		isEncryptedVault = true;
 		vaultKey = info.key;
 	}
+
+	// The Lock button appears for a book that is now encrypted
+	updateBookActions();
 	showToast('"' + bookName + '" encrypted');
 }
 
@@ -420,9 +440,6 @@ async function doDecryptBook() {
 		var lk = btn.querySelector('.book-lock');
 		if (lk) lk.remove();
 
-		var rb = btn.querySelector('.book-relock-btn');
-		if (rb) rb.remove();
-
 		var meta = btn.querySelector('.book-meta');
 		var cnt  = Object.keys(info.collections).length;
 
@@ -435,6 +452,9 @@ async function doDecryptBook() {
 		isEncryptedVault = false;
 		vaultKey = null;
 	}
+
+	// There is nothing to lock any more
+	updateBookActions();
 
 	if (!isMultiBookMode)
 	{

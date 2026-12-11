@@ -9,7 +9,7 @@
 // Attach a SHOW/HIDE eye-icon toggle to a <input type="password"> field.
 // Styled to match the app's existing icon-button convention: dim by
 // default (like .book-lock's opacity: 0.45) and brightening to amber on
-// hover/active (like .book-action-btn / .book-relock-btn).
+// hover/active.
 // @param {HTMLInputElement} input
 // WHAT THIS DOES:
 // - Wraps the input so an icon button can sit inside its right edge
@@ -73,40 +73,6 @@ function wirePwToggle(input) {
 	wrap.appendChild(btn);
 }
 
-// Update the "Default Location" UI in the open-folder dropdown.
-// @param {string|null} name - Folder name (or null if none set)
-// WHAT THIS DOES:
-// - Shows/hides menu options based on whether a default exists
-// - Updates labels so the user knows what the default is
-function updateDefaultUI(name) {
-	if (name) {
-		// Show default name in set default
-		menuSetDefaultSub.textContent  = name;
-
-		// Show clear default option
-		menuClearDefault.style.display = '';
-
-		// Show divider between meny items
-		menuClearDivider.style.display = '';
-
-		// Show load default
-		menuLoadDefault.style.display  = '';
-
-		// Show name under load default
-		menuLoadDefaultSub.textContent = name;
-	} else {
-		// No default set -> reset UI
-		menuSetDefaultSub.textContent  = 'No default set';
-
-		// Hide related actions
-		menuClearDefault.style.display = 'none';
-		menuClearDivider.style.display = 'none';
-		menuLoadDefault.style.display  = 'none';
-
-		menuLoadDefaultSub.textContent = '';
-	}
-}
-
 // The entries currently drawn in the list. COPY / SHOW buttons carry an index into
 // this array rather than a copy of the value, so no password is kept as a
 // (hidden) attribute in the page; they're looked up here only when used, and
@@ -131,7 +97,7 @@ function notifyVaultCleared() {
 
 // Removes everything decrypted from the page: the list of entries, the search
 // box, and anything half-typed in the add / edit dialogs. Used when a book is
-// locked, deleted or ejected so locking really does take the data off the screen
+// locked, deleted or the vault folder is changed so locking really does take the data off the screen
 // (and out of the page's memory), not just hide the panel.
 function clearDecryptedView() {
 	notifyVaultCleared();
@@ -151,9 +117,8 @@ function clearDecryptedView() {
 
 // Reset ALL vault-related state back to "nothing loaded". 
 // This is used when:
-// - User clicks "Eject"
-// - Opening a new folder
-// - Clearing everything 
+// - The vault folder is changed or disconnected
+// - The only book in a single-book vault is deleted
 // WHAT THIS RESETS:
 // - Data (collections, keys, handles)
 // - UI (panels, lists, buttons)
@@ -176,6 +141,7 @@ function resetVaultState() {
 	// Multi Book State
 	bookHandles         = {};
 	activeBookName      = null;
+	selectedBookName    = null;
 	unlockingBookName   = null;
 
 	// UI Reset
@@ -196,15 +162,15 @@ function resetVaultState() {
 	dot.classList.remove('on');
 
 	// Reset status text
-	statusTxt.textContent = 'No folder loaded, awaiting input';
+	statusTxt.textContent = 'No vault folder set';
 
-	// Hide eject button
-	ejectBtn.classList.remove('visible');
 
 	// Hide new collection
 	newCollBtn.classList.add('hidden');
 
 	// Reset header labels
+	closeBookPicker();
+	setSelectedBook(null);
 	bookNameEl.textContent = 'No book open';
 	colHeadLabel.textContent = 'Password Book';
 

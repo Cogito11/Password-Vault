@@ -279,26 +279,6 @@ body {
 .load-btn:hover { background: var(--amber-mid); border-color: var(--amber); }
 .load-btn svg { width: 13px; height: 13px; stroke: currentColor; flex-shrink: 0; }
 
-.eject-btn {
-  display: none;
-  align-items: center;
-  gap: 7px;
-  background: transparent;
-  border: 1px solid rgba(255,255,255,0.12);
-  border-radius: 6px;
-  color: var(--text-muted);
-  font-family: var(--mono);
-  font-size: 12px;
-  font-weight: 500;
-  padding: 6px 14px;
-  cursor: pointer;
-  transition: all 0.15s;
-  letter-spacing: 0.04em;
-  flex-shrink: 0;
-}
-.eject-btn:hover { border-color: rgba(220,70,70,0.5); color: #e05555; background: rgba(220,70,70,0.08); }
-.eject-btn svg { width: 13px; height: 13px; stroke: currentColor; flex-shrink: 0; }
-.eject-btn.visible { display: flex; }
 
 .topbar-status {
   margin-left: auto;
@@ -456,29 +436,117 @@ body.resizing-sidebar * { cursor: col-resize !important; }
   flex-shrink: 0;
 }
 
-/* BOOKS PANEL — shown in multi-book mode */
-.books-panel {
-  flex-shrink: 0;
-  border-bottom: 1px solid var(--divider);
-  display: none;
-  flex-direction: column;
-  max-height: 220px;
-}
-.books-panel.visible { display: flex; }
-
-.books-panel-head {
-  padding: 8px 16px 8px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  flex-shrink: 0;
-  cursor: pointer;
-  user-select: none;
-}
-.books-panel-head-row {
+/* BOOK PICKER — the dropdown in the sidebar header (multi-book mode lists the books in it) */
+.book-picker { position: relative; margin-top: 5px; }
+.book-picker-btn {
+  width: 100%;
   display: flex;
   align-items: center;
   gap: 8px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.13s, background 0.13s;
+}
+.book-picker-btn:hover,
+.book-picker.open .book-picker-btn { border-color: var(--amber); background: var(--amber-dim); }
+.book-picker-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.book-picker-chevron {
+  width: 14px;
+  height: 14px;
+  stroke: var(--text-muted);
+  flex-shrink: 0;
+  transition: transform 0.15s;
+}
+.book-picker.open .book-picker-chevron { transform: rotate(180deg); }
+.book-picker-state { display: flex; flex-shrink: 0; color: var(--text-dim); }
+.book-picker-state[hidden] { display: none; }
+.book-picker-state svg { width: 13px; height: 13px; stroke: currentColor; }
+.book-picker-state.locked { color: var(--amber); }
+
+/* Edit / Lock for the selected book, right under the picker */
+.book-strip {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: 8px;
+}
+.book-strip[hidden] { display: none; }
+.book-strip.single .book-strip-btn { grid-column: 1 / -1; }
+.book-strip-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 8px;
+  min-width: 0;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: border-color 0.13s, background 0.13s, color 0.13s;
+}
+.book-strip-btn[hidden] { display: none; }
+.book-strip-btn svg { width: 13px; height: 13px; stroke: currentColor; flex-shrink: 0; }
+.book-strip-icon { display: flex; }
+.book-strip-btn:hover { border-color: var(--amber); color: var(--amber); background: var(--amber-dim); }
+.book-strip-btn:focus-visible { outline: 1px solid var(--amber); outline-offset: 1px; }
+/* Unlock is the thing to do next for a locked book, so it stands out */
+.book-strip-btn.primary { border-color: var(--amber); color: var(--amber); background: var(--amber-dim); }
+.book-strip-btn.primary:hover { background: var(--amber-mid); }
+
+/* Nothing to choose from yet (no vault folder loaded): a plain label, not a control */
+.book-picker:not(:has(.books-panel.visible)) .book-picker-btn {
+  cursor: default;
+  background: transparent;
+  border-color: transparent;
+  padding-left: 0;
+  color: var(--text-muted);
+}
+.book-picker:not(:has(.books-panel.visible)) .book-picker-chevron { display: none; }
+
+/* The dropdown itself */
+.books-panel {
+  display: none;
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 60;
+  flex-direction: column;
+  max-height: min(60vh, 380px);
+  background: var(--surface2);
+  border: 1px solid var(--divider);
+  border-radius: 10px;
+  box-shadow: 0 10px 28px rgba(0,0,0,0.5);
+  overflow: hidden;
+}
+.book-picker.open .books-panel.visible { display: flex; }
+
+.books-panel-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 10px 8px 14px;
+  flex-shrink: 0;
 }
 .books-panel-titles {
   flex: 1;
@@ -488,7 +556,7 @@ body.resizing-sidebar * { cursor: col-resize !important; }
   gap: 8px;
   overflow: hidden; /* so a narrow sidebar clips the count instead of overlapping "+ New" */
 }
-.books-panel-head:hover .books-panel-label { color: var(--text-muted); }
+.books-panel-label { color: var(--text-muted); }
 .books-panel-label {
   font-family: var(--mono);
   font-size: 11px;
@@ -507,19 +575,6 @@ body.resizing-sidebar * { cursor: col-resize !important; }
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.books-panel-sub {
-  display: none;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--text-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.books-panel-sub.visible {
-  display: block;
-}
-
 /* "+ New Book" / "+ New Collection" — compact pill buttons living inside
    the section header rows (reuses the .new-coll-btn color variants). */
 #newBookBtn, #newCollBtn {
@@ -532,54 +587,22 @@ body.resizing-sidebar * { cursor: col-resize !important; }
 }
 #newBookBtn svg, #newCollBtn svg { width: 11px; height: 11px; }
 
-/* Chevron button shared by both collapsible section headers */
-.panel-collapse-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  border-radius: 4px;
-  border: none;
-  background: transparent;
-  color: var(--text-dim);
-  padding: 0;
-  flex-shrink: 0;
-  transition: background 0.13s, color 0.13s, transform 0.16s;
-}
-.panel-collapse-btn svg { width: 13px; height: 13px; stroke: currentColor; transition: transform 0.16s; }
-.books-panel-head:hover .panel-collapse-btn,
-.coll-section-head:hover .panel-collapse-btn {
-  color: var(--text);
-  background: var(--surface);
-}
-/* Rotate chevron to point sideways ("collapsed") when the section is closed */
-.books-panel-head[aria-expanded="false"] .panel-collapse-btn svg,
-.coll-section-head[aria-expanded="false"] .panel-collapse-btn svg {
-  transform: rotate(-90deg);
-}
-
 .books-list {
   overflow-y: auto;
-  padding: 0 8px 8px;
+  padding: 0 6px 6px;
   display: flex;
   flex-direction: column;
   gap: 2px;
-  max-height: 220px;
-  transition: max-height 0.18s ease, padding 0.18s ease, opacity 0.14s ease;
 }
-.books-list.panel-collapsed {
-  max-height: 0;
-  padding-top: 0;
-  padding-bottom: 0;
-  opacity: 0;
-  overflow: hidden;
+.books-list:empty::after {
+  content: "No books yet. Use New to create one.";
+  padding: 6px 10px 12px;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text-dim);
 }
 
 .book-btn {
-  /* Colors the hover buttons' fade needs to match this row (see .book-actions) */
-  --row-base: var(--bg);
-  --row-tint: transparent;
   position: relative;
   width: 100%;
   display: flex;
@@ -597,69 +620,12 @@ body.resizing-sidebar * { cursor: col-resize !important; }
   text-align: left;
   transition: all 0.13s;
 }
-.book-btn:hover { --row-base: var(--surface); background: var(--surface); border-color: var(--border); color: var(--text); }
-/* Edit / delete buttons. They float over the right end of the row instead of
-   taking up space in it, so names can run nearly to the edge. On hover they
-   appear on top of the name, which fades out underneath them. The background
-   is the row's own color (opaque base + its tint) so it blends in seamlessly. */
-.book-actions {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  right: 8px;
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  padding-left: 18px;
-  background:
-    linear-gradient(to right, transparent, var(--row-tint) 18px),
-    linear-gradient(to right, transparent, var(--row-base) 18px);
-  opacity: 0;
-  transition: opacity 0.13s;
-  pointer-events: none;
-}
-/* Keyboard users: when one of the icons has focus, show them (and ring the focused one) */
-.book-btn:has(:focus-visible) .book-actions,
+.book-btn:hover { background: var(--surface); border-color: var(--border); color: var(--text); }
+/* Keyboard users: when a collection's icon has focus, show the icons (and ring the focused one) */
 .coll-btn:has(:focus-visible) .coll-actions { opacity: 1; pointer-events: auto; }
-.book-action-btn:focus-visible,
 .coll-action-btn:focus-visible { outline: 1px solid var(--amber); outline-offset: 1px; }
 
-/* Keep the lock / relock icon at the right edge visible: sit left of it */
-.book-btn:has(.book-lock) .book-actions { right: calc(8px + 14px + 9px); }
-.book-btn:has(.book-relock-btn) .book-actions { right: calc(8px + 24px + 9px); }
-.book-btn:hover .book-actions {
-  opacity: 1;
-  pointer-events: all;
-}
-.book-action-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 4px;
-  border: 1px solid transparent;
-  background: transparent;
-  cursor: pointer;
-  color: var(--text-dim);
-  padding: 0;
-  transition: all 0.13s;
-  flex-shrink: 0;
-}
-.book-action-btn:hover {
-  border-color: var(--amber);
-  color: var(--amber);
-  background: var(--amber-dim);
-}
-.book-action-btn.del:hover {
-  border-color: rgba(224,85,85,0.4);
-  color: #e05555;
-  background: rgba(224,85,85,0.08);
-}
-.book-action-btn svg { width: 14px; height: 14px; stroke: currentColor; }
 .book-btn.active {
-  --row-base: var(--bg);
-  --row-tint: var(--amber-dim);
   background: var(--amber-dim);
   border-color: var(--amber);
   color: var(--amber);
@@ -689,36 +655,11 @@ body.resizing-sidebar * { cursor: col-resize !important; }
 }
 .book-lock svg { width: 12px; height: 12px; stroke: currentColor; }
 
-/* Relock button — appears on unlocked encrypted book rows */
-.book-relock-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 4px;
-  border: 1px solid transparent;
-  background: transparent;
-  cursor: pointer;
-  color: var(--text-dim);
-  flex-shrink: 0;
-  transition: all 0.13s;
-  padding: 0;
-}
-.book-relock-btn:hover {
-  border-color: rgba(232,162,48,0.4);
-  color: var(--amber);
-  background: var(--amber-dim);
-}
-.book-relock-btn svg { width: 14px; height: 14px; stroke: currentColor; }
-
 /* Collections sub-section head */
 .coll-section-head {
   padding: 8px 16px 4px;
   display: none;
   flex-shrink: 0;
-  cursor: pointer;
-  user-select: none;
 }
 .coll-section-head.visible { display: block; }
 .coll-section-head-row {
@@ -726,7 +667,6 @@ body.resizing-sidebar * { cursor: col-resize !important; }
   align-items: center;
   gap: 8px;
 }
-.coll-section-head:hover .coll-section-label { color: var(--text-muted); }
 .coll-section-titles {
   flex: 1;
   min-width: 0;
@@ -741,7 +681,6 @@ body.resizing-sidebar * { cursor: col-resize !important; }
   letter-spacing: 0.18em;
   text-transform: uppercase;
   color: var(--secondary-accent);
-  transition: color 0.13s;
   white-space: nowrap;
   flex-shrink: 0;
 }
@@ -753,32 +692,10 @@ body.resizing-sidebar * { cursor: col-resize !important; }
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.coll-section-name {
-  display: none;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--text-muted);
-  margin-top: 1px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.coll-section-name.visible {
-  display: block;
-}
-
 .coll-list {
   flex: 1;
   overflow-y: auto;
   padding: 8px;
-  transition: flex 0.18s ease, padding 0.18s ease, opacity 0.14s ease;
-}
-.coll-list.panel-collapsed {
-  flex: 0 0 0;
-  padding-top: 0;
-  padding-bottom: 0;
-  opacity: 0;
-  overflow: hidden;
 }
 
 .left-hint {
@@ -854,8 +771,7 @@ body.resizing-sidebar * { cursor: col-resize !important; }
 .coll-btn.all-btn:hover { background: var(--surface); color: var(--text); }
 .coll-btn.all-btn.active { background: var(--amber-dim); border-color: var(--amber); color: var(--amber); }
 
-/* Collection action buttons (rename / delete). Same approach as .book-actions:
-   floated over the right end of the row, with the name fading out beneath. */
+/* Collection action buttons (rename / delete): floated over the right end of the row, with the name fading out beneath. */
 .coll-actions {
   position: absolute;
   top: 0;
@@ -1720,6 +1636,52 @@ body.reordering-attr * { cursor: grabbing !important; }
   background: var(--amber-dim);
 }
 .settings-action-btn.primary:hover { background: var(--amber-mid); }
+.settings-action-btn.danger:hover {
+  border-color: rgba(224,85,85,0.55);
+  color: #e05555;
+  background: rgba(224,85,85,0.08);
+}
+
+/* ── Vault Folder card (Settings) ── */
+.vault-folder-intro { display: flex; flex-direction: column; gap: 2px; }
+.vault-folder-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.vault-folder-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: var(--amber-dim);
+  border: 1px solid var(--accent-soft);
+}
+.vault-folder-icon svg { width: 16px; height: 16px; stroke: var(--amber); }
+.vault-folder-info { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 3px; }
+.vault-folder-path {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--text);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.vault-folder-card[data-state="none"] .vault-folder-path { color: var(--text-dim); }
+.vault-folder-status {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+.vault-folder-status:empty { display: none; }
+.vault-folder-card[data-state="ok"] .vault-folder-status { color: var(--amber); }
+.vault-folder-card[data-state="missing"] { border-color: rgba(224,85,85,0.45); }
+.vault-folder-card[data-state="missing"] .vault-folder-status { color: #e05555; }
 .settings-action-btn:disabled { opacity: 0.6; cursor: default; }
 .settings-action-btn[hidden] { display: none; }
 .settings-action-btn svg {
@@ -1988,144 +1950,105 @@ body.reordering-attr * { cursor: grabbing !important; }
 }
 .toast.show { opacity: 1; transform: translateY(0); }
 
-/* ── Open-folder split button + dropdown ── */
-.open-btn-wrap {
-  position: relative;
-  display: flex;
-  align-items: stretch;
-  flex-shrink: 0;
+/* ── "No vault folder" setup modal ── */
+.folder-setup-lead {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-muted);
 }
-.open-btn-main {
+.folder-setup-missing {
+  padding: 10px 12px;
+  background: rgba(224,85,85,0.07);
+  border: 1px solid rgba(224,85,85,0.35);
+  border-radius: 8px;
   display: flex;
-  align-items: center;
-  gap: 7px;
-  background: var(--amber-dim);
-  border: 1px solid var(--amber);
-  border-right: none;
-  border-radius: 6px 0 0 6px;
-  color: var(--amber);
+  flex-direction: column;
+  gap: 3px;
+}
+.folder-setup-missing[hidden] { display: none; }
+.folder-setup-missing-label {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #e05555;
+}
+.folder-setup-missing-path {
   font-family: var(--mono);
   font-size: 12px;
-  font-weight: 500;
-  padding: 6px 14px;
-  cursor: pointer;
-  transition: all 0.15s;
-  letter-spacing: 0.04em;
-  white-space: nowrap;
+  color: var(--text);
+  overflow-wrap: anywhere;
+  user-select: text;
 }
-.open-btn-main:hover { background: var(--amber-mid); border-color: var(--amber); color: var(--amber); }
-.open-btn-main svg { width: 13px; height: 13px; stroke: currentColor; flex-shrink: 0; }
-.open-btn-arrow {
+.folder-setup-options { display: flex; flex-direction: column; gap: 10px; }
+.folder-option {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 14px;
+  text-align: left;
+  font-family: var(--sans);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  color: var(--text);
+  cursor: pointer;
+  transition: border-color 0.13s, background 0.13s;
+}
+.folder-option:hover:not(:disabled),
+.folder-option:focus-visible {
+  border-color: var(--amber);
+  background: var(--amber-dim);
+  outline: none;
+}
+.folder-option:disabled { opacity: 0.55; cursor: default; }
+.folder-option-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 9px;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  background: var(--amber-dim);
-  border: 1px solid var(--amber);
-  border-left: 1px solid var(--amber);
-  border-radius: 0 6px 6px 0;
-  color: var(--amber);
-  cursor: pointer;
-  transition: all 0.15s;
   flex-shrink: 0;
-  padding: 0;
+  background: var(--amber-dim);
+  border: 1px solid var(--accent-soft);
 }
-.open-btn-arrow:hover { background: var(--amber-mid); border-color: var(--amber); color: var(--amber); }
-.open-btn-arrow svg { width: 10px; height: 10px; stroke: currentColor; transition: transform 0.15s; }
-.open-btn-arrow.open svg { transform: rotate(180deg); }
-.open-btn-menu {
-  display: none;
-  position: absolute;
-  top: calc(100% + 5px);
-  left: 0;
-  min-width: 220px;
-  background: var(--surface2);
-  border: 1px solid var(--divider);
-  border-radius: 8px;
-  padding: 5px;
-  z-index: 500;
-  box-shadow: 0 8px 24px rgba(0,0,0,0.45);
-  flex-direction: column;
-  gap: 2px;
-}
-.open-btn-menu.open { display: flex; }
-.open-menu-item {
+.folder-option-icon svg { width: 17px; height: 17px; stroke: var(--amber); }
+.folder-option-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.folder-option-title {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 8px 10px;
-  border-radius: 5px;
-  border: none;
-  background: transparent;
-  color: var(--text-muted);
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+}
+.folder-option-tag[hidden] { display: none; }
+.folder-option-tag {
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: 9px;
   font-weight: 500;
-  letter-spacing: 0.04em;
-  cursor: pointer;
-  text-align: left;
-  width: 100%;
-  transition: all 0.13s;
-}
-.open-menu-item:hover { background: var(--surface); color: var(--text); }
-.open-menu-item.danger:hover { background: rgba(224,85,85,0.08); color: #e05555; }
-.open-menu-item svg { width: 13px; height: 13px; stroke: currentColor; flex-shrink: 0; }
-.open-menu-item .menu-item-sub {
-  font-size: 11px;
-  color: var(--text-dim);
-  display: block;
-  margin-top: 1px;
-  font-weight: 500;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 160px;
-}
-.open-menu-divider { height: 1px; background: var(--border); margin: 3px 4px; }
-.open-btn-default-dot {
-  width: 5px; height: 5px; border-radius: 50%;
-  background: var(--success); flex-shrink: 0;
-}
-
-/* ── Startup resume banner ── */
-#resumeBanner {
-  display: none;
-  position: relative;
-  z-index: 9;
-  align-items: center;
-  gap: 12px;
-  padding: 0 20px;
-  height: 38px;
-  background: var(--amber-dim);
-  border-bottom: 1px solid var(--accent-soft);
-  flex-shrink: 0;
-  cursor: pointer;
-  transition: background 0.15s;
-}
-#resumeBanner:hover { background: var(--amber-mid); }
-#resumeBanner.visible { display: flex; }
-#resumeBanner svg { width: 13px; height: 13px; stroke: var(--amber); flex-shrink: 0; }
-#resumeBannerText {
-  font-family: var(--mono);
-  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
   color: var(--amber);
-  flex: 1;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  border: 1px solid var(--accent-soft);
+  border-radius: 4px;
+  padding: 1px 5px;
 }
-#resumeBannerDismiss {
+.folder-option-sub { font-size: 12px; line-height: 1.5; color: var(--text-muted); }
+.folder-option-path {
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: 10.5px;
   color: var(--text-dim);
-  background: none;
-  border: none;
-  cursor: pointer;
-  padding: 0 4px;
-  flex-shrink: 0;
-  line-height: 1;
+  overflow-wrap: anywhere;
 }
-#resumeBannerDismiss:hover { color: var(--amber); }
+.folder-option-path:empty { display: none; }
+.folder-option-chevron { width: 16px; height: 16px; stroke: var(--text-dim); flex-shrink: 0; transition: stroke 0.13s; }
+.folder-option:hover:not(:disabled) .folder-option-chevron { stroke: var(--amber); }
+.folder-setup-footer-btns { display: flex; gap: 8px; flex-shrink: 0; }
+.folder-setup-footer-btns [hidden] { display: none; }
+.modal-footer-info.error { color: #e05555; }
 
 @media (max-width: 760px) {
   .topbar {
@@ -2139,29 +2062,6 @@ body.reordering-attr * { cursor: grabbing !important; }
 
   .topbar-status {
     display: none;
-  }
-
-  .open-btn-main,
-  .eject-btn {
-    width: 32px;
-    height: 32px;
-    justify-content: center;
-    gap: 0;
-    padding: 0;
-    font-size: 0;
-    letter-spacing: 0;
-  }
-
-  .open-btn-main svg,
-  .eject-btn svg {
-    width: 14px;
-    height: 14px;
-  }
-
-  .open-btn-menu {
-    left: auto;
-    right: 0;
-    max-width: calc(100vw - 24px);
   }
 
   .body {
@@ -2307,3 +2207,22 @@ body.reordering-attr * { cursor: grabbing !important; }
     left: 12px;
   }
 }
+
+/* ── Delete section at the bottom of the Edit Book modal ── */
+.danger-zone {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 4px;
+  padding-top: 16px;
+  border-top: 1px solid var(--divider);
+}
+.danger-zone-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.danger-zone-title { font-size: 13px; font-weight: 700; color: var(--text); }
+.danger-zone-sub { font-size: 12px; line-height: 1.5; color: var(--text-muted); }
+.danger-zone-btn {
+  flex-shrink: 0;
+  border-color: rgba(224,85,85,0.35);
+  color: #e05555;
+}
+.danger-zone-btn:hover { border-color: #e05555; background: rgba(224,85,85,0.1); color: #e05555; }

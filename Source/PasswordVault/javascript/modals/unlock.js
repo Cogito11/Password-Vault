@@ -97,7 +97,6 @@ vaultUnlockBtn.addEventListener('click', async function () {
 				if (lk) lk.remove();
 			}
 
-			injectRelockBtn(unlockingBookName);
 			activateBook(unlockingBookName, bookBtn);
 			showToast(unlockingBookName + ' unlocked');
 			unlockingBookName = null;

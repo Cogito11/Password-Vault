@@ -3,32 +3,25 @@
 // Import order: load after the HTML is parsed (bottom of <body> or DOMContentLoaded).
 // ═══════════════════════════════
 
-// Toolbar / open-folder split button
-var openFolderBtn = document.getElementById('openFolderBtn');
-var openBtnArrow = document.getElementById('openBtnArrow');
-var openBtnMenu = document.getElementById('openBtnMenu');
-var menuOpenFolder = document.getElementById('menuOpenFolder');
-var menuSetDefault = document.getElementById('menuSetDefault');
-var menuSetDefaultSub = document.getElementById('menuSetDefaultSub');
-var menuClearDefault = document.getElementById('menuClearDefault');
-var menuClearDivider = document.getElementById('menuClearDivider');
-var menuLoadDefault = document.getElementById('menuLoadDefault');
-var menuLoadDefaultSub = document.getElementById('menuLoadDefaultSub');
-
 // Status bar
 var dot = document.getElementById('dot');
 var statusTxt = document.getElementById('statusTxt');
 var toast = document.getElementById('toast');
-var ejectBtn = document.getElementById('ejectBtn');
 
 // Left panel - book / collection list
 var colHeadLabel = document.getElementById('colHeadLabel');
 var bookNameEl = document.getElementById('bookNameEl');
+var bookPickerBtn = document.getElementById('bookPickerBtn');
+var bookPickerState = document.getElementById('bookPickerState');
+var bookStrip = document.getElementById('bookStrip');
+var bookEditBtn = document.getElementById('bookEditBtn');
+var bookLockBtn = document.getElementById('bookLockBtn');
+var bookLockIcon = document.getElementById('bookLockIcon');
+var bookLockText = document.getElementById('bookLockText');
 var booksPanel = document.getElementById('booksPanel');
 var booksList = document.getElementById('booksList');
 var booksPanelCount = document.getElementById('booksPanelCount');
 var collSectionHead = document.getElementById('collSectionHead');
-var collSectionName = document.getElementById('collSectionName');
 var collList = document.getElementById('collList');
 var leftHint = document.getElementById('leftHint');
 var newBookBtn = document.getElementById('newBookBtn');
@@ -41,6 +34,10 @@ var sidebarCloseBtn = document.getElementById('sidebarCloseBtn');
 
 // Right panel - password entries 
 var rightEmpty = document.getElementById('rightEmpty');
+var rightEmptyTitle = document.getElementById('rightEmptyTitle');
+var rightEmptyText = document.getElementById('rightEmptyText');
+var rightEmptyChooseBtn = document.getElementById('rightEmptyChooseBtn');
+var rightEmptyUnlockBtn = document.getElementById('rightEmptyUnlockBtn');
 var rightPanel = document.getElementById('rightPanel');
 var panelTitle = document.getElementById('panelTitle');
 var panelCount = document.getElementById('panelCount');

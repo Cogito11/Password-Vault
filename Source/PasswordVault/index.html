@@ -21,72 +21,11 @@
 
   <div class="topbar-div"></div>
 
-  <div class="open-btn-wrap" id="openBtnWrap">
-
-    <button class="open-btn-main" id="openFolderBtn" title="Open folder" aria-label="Open folder">
-      <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
-      </svg>
-      Open Folder
-    </button>
-
-    <button class="open-btn-arrow" id="openBtnArrow" title="Folder options" aria-label="Folder options">
-      <svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-        <polyline points="6 9 12 15 18 9"/>
-      </svg>
-    </button>
-
-    <div class="open-btn-menu" id="openBtnMenu">
-
-      <button class="open-menu-item" id="menuOpenFolder">
-        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
-        <span>Open Folder…<span class="menu-item-sub">Browse for a vault folder</span></span>
-      </button>
-
-      <button class="open-menu-item" id="menuSetDefault">
-        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
-        <span id="menuSetDefaultLabel">Set Default Location…<span class="menu-item-sub" id="menuSetDefaultSub">No default set</span></span>
-      </button>
-
-      <div class="open-menu-divider" id="menuClearDivider" style="display:none;"></div>
-
-      <button class="open-menu-item" id="menuLoadDefault" style="display:none;">
-        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><path d="M12 11v6M9 14h6"/></svg>
-        <span>Load Default Folder<span class="menu-item-sub" id="menuLoadDefaultSub"></span></span>
-      </button>
-
-      <button class="open-menu-item danger" id="menuClearDefault" style="display:none;">
-        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
-        Clear Default Location
-      </button>
-
-    </div>
-
-  </div>
-
-  <button class="eject-btn" id="ejectBtn" title="Eject folder" aria-label="Eject folder">
-    <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-      <polygon points="12 4 20 15 4 15"/>
-      <rect x="4" y="18" width="16" height="2.5" rx="1"/>
-    </svg>
-    Eject Folder
-  </button>
-
   <div class="topbar-status">
     <div class="dot" id="dot"></div>
-    <span id="statusTxt">No folder loaded, awaiting input</span>
+    <span id="statusTxt">No vault folder set</span>
   </div>
 
-</div>
-
-<!-- Startup banner: shown when no default folder is set -->
-<div id="resumeBanner" role="button" tabindex="0" aria-label="Create default folder">
-  <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
-    <path d="M12 11v6M9 14h6"/>
-  </svg>
-  <span id="resumeBannerText">No default folder set - click to automatically create a Password Vault folder in Documents</span>
-  <button id="resumeBannerDismiss" title="Dismiss" tabindex="0">✕</button>
 </div>
 
 <div class="body">
@@ -96,7 +35,44 @@
     <div class="col-head">
       <div class="col-head-text">
         <div class="col-head-label" id="colHeadLabel">Password Book</div>
-        <div class="col-head-title" id="bookNameEl">No book open</div>
+
+        <!-- Book picker: switch password books from here. The dropdown holds the book list
+             (#booksList), so the per-book actions (lock, rename, delete) stay one click away. -->
+        <div class="book-picker" id="bookPicker">
+          <button type="button" class="book-picker-btn" id="bookPickerBtn" aria-expanded="false" aria-controls="booksPanel" title="Switch password book">
+            <span class="book-picker-name" id="bookNameEl">No book open</span>
+            <span class="book-picker-state" id="bookPickerState" hidden></span>
+            <svg class="book-picker-chevron" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
+
+          <div class="books-panel" id="booksPanel" role="group" aria-label="Password books">
+            <div class="books-panel-head">
+              <span class="books-panel-titles">
+                <span class="books-panel-label">Password Books</span>
+                <span class="books-panel-count" id="booksPanelCount"></span>
+              </span>
+              <button class="new-coll-btn new-book-btn" id="newBookBtn" title="Create a new book">
+                <svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 5v14M5 12h14"/>
+                </svg>
+                New
+              </button>
+            </div>
+            <div class="books-list" id="booksList"></div>
+          </div>
+        </div>
+
+        <!-- Actions for the selected book -->
+        <div class="book-strip" id="bookStrip" hidden>
+          <button type="button" class="book-strip-btn" id="bookEditBtn" title="Rename, change encryption or delete this book">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+            <span>Edit</span>
+          </button>
+          <button type="button" class="book-strip-btn" id="bookLockBtn" hidden>
+            <span class="book-strip-icon" id="bookLockIcon" aria-hidden="true"></span>
+            <span id="bookLockText">Lock</span>
+          </button>
+        </div>
       </div>
       <button class="sidebar-toggle-btn sidebar-close-btn" id="sidebarCloseBtn" title="Hide sidebar" aria-label="Hide sidebar" aria-controls="sidebarPanel">
         <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -106,31 +82,8 @@
       </button>
     </div>
 
-    <!-- Multi-book panel: appears when a parent folder with books is opened -->
-    <div class="books-panel" id="booksPanel">
-      <div class="books-panel-head" id="booksPanelHead" role="button" tabindex="0" aria-expanded="true" aria-controls="booksList" title="Collapse books list">
-        <div class="books-panel-head-row">
-          <span class="books-panel-titles">
-            <span class="books-panel-label">Password Books</span>
-            <span class="books-panel-count" id="booksPanelCount"></span>
-          </span>
-          <button class="new-coll-btn new-book-btn" id="newBookBtn" title="Create a new book">
-            <svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 5v14M5 12h14"/>
-            </svg>
-            New
-          </button>
-          <button class="panel-collapse-btn" id="booksCollapseBtn" tabindex="-1" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
-          </button>
-        </div>
-        <div class="books-panel-sub" id="booksPanelSub">Selected: None</div>
-      </div>
-      <div class="books-list" id="booksList"></div>
-    </div>
-
     <!-- Collections sub-head: shown in multi-book mode -->
-    <div class="coll-section-head" id="collSectionHead" role="button" tabindex="0" aria-expanded="true" aria-controls="collList" title="Collapse collections list">
+    <div class="coll-section-head" id="collSectionHead">
       <div class="coll-section-head-row">
         <span class="coll-section-titles">
           <span class="coll-section-label">Collections</span>
@@ -142,15 +95,11 @@
           </svg>
           New
         </button>
-        <button class="panel-collapse-btn" id="collCollapseBtn" tabindex="-1" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
-        </button>
       </div>
-      <div class="coll-section-name" id="collSectionName">Select a book above</div>
     </div>
 
     <div class="coll-list" id="collList">
-      <div class="left-hint" id="leftHint">Open a folder to<br>load collections.</div>
+      <div class="left-hint" id="leftHint">Select a book to<br>load collections.</div>
     </div>
 
     <div class="sidebar-footer">
@@ -183,8 +132,16 @@
           <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
         </svg>
       </div>
-      <h2>Select a collection</h2>
-      <p>Choose a file on the left to view its passwords.</p>
+      <h2 id="rightEmptyTitle">Select a collection</h2>
+      <p id="rightEmptyText">Choose a file on the left to view its passwords.</p>
+      <button type="button" class="settings-action-btn primary" id="rightEmptyUnlockBtn" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>
+        Unlock
+      </button>
+      <button type="button" class="settings-action-btn primary" id="rightEmptyChooseBtn" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+        Set up vault folder
+      </button>
     </div>
 
     <div id="rightPanel" style="display:none; flex-direction:column; flex:1; min-height:0; overflow:hidden;">
@@ -290,6 +247,40 @@
                 <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>
                 Website
               </a>
+            </div>
+          </div>
+
+          <!-- Vault Folder -->
+          <div class="settings-section" id="settingsVaultFolderSection">
+            <div class="settings-section-title">Vault Folder</div>
+            <div class="vault-folder-intro">
+              <div class="settings-row-label">Where your passwords are saved</div>
+              <div class="settings-info-description">Every password book lives inside this folder. Changing it locks any books that are open and loads the new folder.</div>
+            </div>
+
+            <div class="vault-folder-card" id="vaultFolderCard" data-state="none">
+              <div class="vault-folder-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+              </div>
+              <div class="vault-folder-info">
+                <div class="vault-folder-path" id="vaultFolderPath">No vault folder set</div>
+                <div class="vault-folder-status" id="vaultFolderStatus" role="status" aria-live="polite"></div>
+              </div>
+            </div>
+
+            <div class="settings-actions">
+              <button type="button" class="settings-action-btn primary" id="vaultFolderChange">
+                <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+                Change folder…
+              </button>
+              <button type="button" class="settings-action-btn" id="vaultFolderCreate">
+                <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+                Create new folder…
+              </button>
+              <button type="button" class="settings-action-btn danger" id="vaultFolderDisconnect" hidden>
+                <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+                Disconnect
+              </button>
             </div>
           </div>
 
@@ -498,6 +489,72 @@
     <div class="confirm-footer">
       <button class="confirm-cancel-btn" id="confirmCancelBtn">Cancel</button>
       <button class="confirm-ok-btn" id="confirmOkBtn">Delete</button>
+    </div>
+
+  </div>
+</div>
+
+<!-- Vault Folder Setup Modal: shown at launch when there is no vault folder (or it can't be found) -->
+<div class="modal-overlay" id="folderSetupOverlay">
+  <div class="modal folder-setup-modal" style="max-width:500px;">
+
+    <div class="modal-head">
+      <div class="modal-head-title" id="folderSetupTitle">No vault folder set</div>
+      <button class="modal-close" id="folderSetupClose" aria-label="Close">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+
+    <div class="modal-body" style="gap:16px;">
+      <p class="folder-setup-lead" id="folderSetupLead">Password Vault saves your passwords to your vault folder. Choose how you’d like to set one up.</p>
+      <div class="folder-setup-missing" id="folderSetupMissing" hidden>
+        <div class="folder-setup-missing-label">Looking for</div>
+        <div class="folder-setup-missing-path" id="folderSetupMissingPath"></div>
+      </div>
+
+      <div class="folder-setup-options">
+        <button type="button" class="folder-option" id="folderOptAuto">
+          <span class="folder-option-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+          </span>
+          <span class="folder-option-text">
+            <span class="folder-option-title">Create automatically <span class="folder-option-tag" id="folderOptAutoTag">Easiest</span></span>
+            <span class="folder-option-sub">Makes a “Password Vault” folder in your Documents.</span>
+            <span class="folder-option-path" id="folderOptAutoPath"></span>
+          </span>
+          <svg class="folder-option-chevron" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+        </button>
+
+        <button type="button" class="folder-option" id="folderOptCreate">
+          <span class="folder-option-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><path d="M12 11v6M9 14h6"/></svg>
+          </span>
+          <span class="folder-option-text">
+            <span class="folder-option-title">Pick a location</span>
+            <span class="folder-option-sub">Choose where to create a new “Password Vault” folder, such as a synced or external drive.</span>
+          </span>
+          <svg class="folder-option-chevron" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+        </button>
+
+        <button type="button" class="folder-option" id="folderOptExisting">
+          <span class="folder-option-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/></svg>
+          </span>
+          <span class="folder-option-text">
+            <span class="folder-option-title">Use an existing folder</span>
+            <span class="folder-option-sub">Already have a vault folder? Choose it to keep using your passwords.</span>
+          </span>
+          <svg class="folder-option-chevron" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="modal-footer">
+      <div class="modal-footer-info" id="folderSetupInfo">You can change this later in Settings.</div>
+      <div class="folder-setup-footer-btns">
+        <button type="button" class="confirm-cancel-btn" id="folderSetupRetry" hidden>Try again</button>
+        <button type="button" class="confirm-cancel-btn" id="folderSetupLater">Not now</button>
+      </div>
     </div>
 
   </div>
@@ -755,12 +812,14 @@
   <script src="javascript/storage/vault-io.js"></script>
 
   <script src="javascript/vault/loader.js"></script>
+  <script src="javascript/vault/vault-folder.js"></script>
   <script src="javascript/vault/books.js"></script>
   <script src="javascript/vault/collections.js"></script>
   <script src="javascript/vault/autolock.js"></script>
   <script src="javascript/vault/quick-search.js"></script>
 
   <script src="javascript/ui/sidebar.js"></script>
+  <script src="javascript/ui/book-picker.js"></script>
   <script src="javascript/ui/sidebar-resize.js"></script>
   <script src="javascript/ui/panel.js"></script>
   <script src="javascript/ui/a11y.js"></script>
@@ -777,6 +836,7 @@
   <script src="javascript/modals/book-create.js"></script>
   <script src="javascript/modals/edit-book.js"></script>
   <script src="javascript/modals/settings.js"></script>
+  <script src="javascript/modals/folder-setup.js"></script>
 
   <script src="javascript/app.js"></script>
 

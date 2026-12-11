@@ -48,7 +48,7 @@ function vaultEntryFrom(entry, source) {
   return { id: crypto.createHash('sha256').update(source + entry.name + username).digest('hex'), name: entry.name || (site ? new URL(url).hostname : 'Untitled password'), origin: site, username: username || '', password, attributes: entry.attrs.map(item => ({ key: item.key, val: /^(password|pass|pwd)$/i.test(item.key) ? '••••••••' : item.val })) };
 }
 
-function vaultPath() { const value = config().defaultVaultPath; if (!value || !fs.existsSync(value)) throw new Error('Open Password Vault and set a default folder first.'); return value; }
+function vaultPath() { const value = config().defaultVaultPath; if (!value || !fs.existsSync(value)) throw new Error('Open Password Vault and set up your vault folder first.'); return value; }
 // A valid vault.enc must at minimum hold a 16-byte salt, 12-byte IV, and 16-byte GCM auth tag.
 // Anything smaller is a stray/empty/truncated leftover (e.g. from a cancelled or interrupted
 // "enable encryption" step) rather than real encrypted data, and should not lock the book.

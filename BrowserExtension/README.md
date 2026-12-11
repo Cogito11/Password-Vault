@@ -9,7 +9,7 @@ A Chromium Manifest V3 extension that uses the local Password Vault application'
 3. Choose **Load unpacked** and select this `BrowserExtension` directory. Copy the extension ID shown on its card.
 4. On Linux, run `bash native-host/install-linux.sh <extension-id>` from this directory. This registers the local bridge with Chrome. Restart Chrome after installing it.
 
-Open the desktop application and set a default folder before using the extension. The extension reads that folder through Chrome's native-messaging bridge; it never receives direct filesystem access. Plain-text books work immediately. For encrypted books, unlock with the book password in the popup. The password is held only by the local companion process and is not saved.
+Open the desktop application and set up your vault folder before using the extension (the app offers to on first launch). The extension reads that folder through Chrome's native-messaging bridge; it never receives direct filesystem access. Plain-text books work immediately. For encrypted books, unlock with the book password in the popup. The password is held only by the local companion process and is not saved.
 
 ## Scope
 

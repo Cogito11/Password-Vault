@@ -7,39 +7,35 @@
 // ═══════════════════════════════
 
 
-// Auto-load Default folder on start up 
+// Load the vault folder on start up
 // Runs once when the app starts. 
 // PURPOSE:
-// - Check if the user has a saved "default vault folder"
-// - If yes then automatically load it
-// - If not then show "resume banner" prompting user action
+// - Check if the user has a saved vault folder
+// - If yes then load it
+// - If not then offer to set one up (see vault-folder.js)
 async function tryAutoLoadDefault() {
 
 	// Prevent running multiple times
 	if (_autoLoadDone) return;
 	_autoLoadDone = true;
 
-	// Ask Electron (main process) for stored default path
+	// Ask Electron (main process) for the stored vault folder
 	var storedPath = await window.electronAPI.getDefaultPath();
 
 	if (storedPath) 
 	{
-		// Extract just the folder name from full path
-		var folderName = storedPath.split(/[\/\\]/).filter(Boolean).pop() || storedPath;
-		
-		// Update UI to show current default
-		updateDefaultUI(folderName);
-
-		// Show loading status
-		statusTxt.textContent = 'Loading default folder…';
+		statusTxt.textContent = 'Loading vault folder…';
 
 		// Load vault contents from disk
 		await loadFromElectronPath(storedPath);
 	} 
 	else 
 	{
-		// If no default set then show banner prompting user to choose/create one
-		document.getElementById('resumeBanner').classList.add('visible');
+		// No vault folder yet: first launch, or it was disconnected in Settings
+		statusTxt.textContent = 'No vault folder set';
+		setNoFolderState(true);
+		openFolderSetupModal('none');
+		refreshVaultFolderSettings();
 	}
 }
 
@@ -73,10 +69,20 @@ async function loadPlainFolder() {
 }
 
 // Electron path-mode load 
+// Loads the vault folder at vaultPath, then refreshes the Vault Folder section in
+// Settings (which shows whether the folder could be loaded).
+async function loadFromElectronPath(vaultPath) {
+	try {
+		await loadVaultFolderContents(vaultPath);
+	} finally {
+		refreshVaultFolderSettings();
+	}
+}
+
 // CORE LOADER FUNCTION 
 // Loads a vault from a filesystem path using Electron (Node fs).
 // Determines if Multi-book vault (subfolders), Single-book vault (flat .txt files) or Empty vault
-async function loadFromElectronPath(vaultPath) {
+async function loadVaultFolderContents(vaultPath) {
 	try {
 
 		// Ask Electron to scan folder structure + contents
@@ -85,14 +91,13 @@ async function loadFromElectronPath(vaultPath) {
 		// If folder missing or unreadable
 		if (!data) 
 		{
-			statusTxt.textContent = 'Default folder not found: ' + vaultPath;
-			document.getElementById('resumeBanner').classList.add('visible');
+			statusTxt.textContent = 'Vault folder not found: ' + vaultPath;
+			setNoFolderState(true);
+			openFolderSetupModal('missing', vaultPath);
 			return;
 		}
 
-		// Save/display folder name
-		saveDefaultName(data.name);
-		updateDefaultUI(data.name);
+		setNoFolderState(false);
 
 		// MULTI-BOOK MODE
 		if (data.subBooks && data.subBooks.length > 0) 
@@ -124,6 +129,9 @@ async function loadFromElectronPath(vaultPath) {
 
 			// Render multi-book UI
 			enterMultiBookMode(subBooks);
+
+			// Pick up where the last session left off
+			await restoreLastBook();
 
 		// Single Book Mode
 		} 
@@ -163,11 +171,8 @@ async function loadFromElectronPath(vaultPath) {
 			// Build UI
 			buildSidebar(results);
 
-			// Show eject button
-			ejectBtn.classList.add('visible');
 
 			// Update UI label
-			bookNameEl.textContent = data.name;
 
 		// Single Encrypted Book
 		} 
@@ -187,16 +192,12 @@ async function loadFromElectronPath(vaultPath) {
 				collections: {}
 			};
 
-			// Store the vault name so vaultName() works
-			saveDefaultName(data.name);
-
 			// Show the book in the sidebar - collections load after unlock
-			bookNameEl.textContent = data.name;
 			booksPanel.classList.add('visible');
 			booksList.innerHTML = '';
 			addBookBtn(data.name, true);
+			setSelectedBook(data.name);
 			dot.classList.add('on');
-			ejectBtn.classList.add('visible');
 			statusTxt.textContent = 'Encrypted book — unlock to load collections';
 			leftHint.style.display = '';
 
@@ -213,7 +214,7 @@ async function loadFromElectronPath(vaultPath) {
 			enterMultiBookMode([]);
 		}
 	} catch (err) {
-		statusTxt.textContent = 'Could not load default folder: ' + err.message;
+		statusTxt.textContent = 'Could not load the vault folder: ' + err.message;
 	}
 }
 
@@ -298,14 +299,11 @@ async function rescanVaultFolder() {
 	subBooks.forEach(function (b) {
 		var info = bookHandles[b.name];
  
-		// Static lock icon only belongs on books that are encrypted AND still locked. 
-		// Unlocked encrypted books get the clickable relock button instead - showing both would be redundant.
+		// The lock icon belongs on books that are encrypted AND still locked
 		var showStaticLock = info.isEncrypted && !info.isUnlocked;
 		addBookBtn(b.name, showStaticLock);
  
 		if (info.isEncrypted && info.isUnlocked) {
-			injectRelockBtn(b.name);
-
 			// addBookBtn always writes the generic 'Encrypted' meta label.
 			// Override it with the real collection count, same as unlock.js does right after a successful unlock.
 			var meta = document.getElementById('book-meta-' + b.name);
