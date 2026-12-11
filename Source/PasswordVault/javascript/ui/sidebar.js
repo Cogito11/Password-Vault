@@ -58,12 +58,6 @@ function enterMultiBookMode(subBooks) {
 	newCollBtn.classList.add('hidden');
 
 
-	// Turn on status indicator dot
-	dot.classList.add('on');
-
-	// Update status text
-	statusTxt.textContent = subBooks.length + ' password book' + (subBooks.length !== 1 ? 's' : '') + ' found';
-
 	// Sort books alphabetically
 	subBooks.sort(function (a, b) { return a.name.localeCompare(b.name); });
 	
@@ -189,12 +183,6 @@ function buildSidebar(results) {
 			addBookBtn(vaultName(), false);
 		}
 
-		// Turn on status indicator
-		dot.classList.add('on');
-
-		// Update status text
-		statusTxt.textContent = results.length + ' password collection' + (results.length !== 1 ? 's' : '') + ' loaded' + (isEncryptedVault ? ' \xb7 encrypted' : '');
-		
 		newCollBtn.classList.remove('hidden');
 		
 		// The one book in this vault is the selected one

@@ -115,6 +115,13 @@ function clearDecryptedView() {
 	editEntryName.value = '';
 }
 
+// Hide the password list and go back to the empty state. The collection name is shown in the
+// app bar, which stays on screen, so it has to be cleared here too.
+function hideRightPanel() {
+	rightPanel.style.display = 'none';
+	panelTitle.textContent = '';
+}
+
 // Reset ALL vault-related state back to "nothing loaded". 
 // This is used when:
 // - The vault folder is changed or disconnected
@@ -153,17 +160,10 @@ function resetVaultState() {
 	leftHint.style.display  = '';
 
 	// Hide right panel
-	rightPanel.style.display = 'none';
+	hideRightPanel();
 
 	// Show empty right panel state
 	rightEmpty.style.display = '';
-
-	// Turn off status indicator
-	dot.classList.remove('on');
-
-	// Reset status text
-	statusTxt.textContent = 'No vault folder set';
-
 
 	// Hide new collection
 	newCollBtn.classList.add('hidden');

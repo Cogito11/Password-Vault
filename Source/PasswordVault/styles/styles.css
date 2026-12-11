@@ -203,32 +203,36 @@ body {
   text-rendering: optimizeLegibility;
 }
 
-.topbar {
-  position: relative;
-  z-index: 10;
+/* The two header bars share a height so their bottom borders line up across the window:
+   the brand at the top of the sidebar, and the app bar above the main view. */
+.sidebar-brand,
+.app-bar {
   height: 56px;
-  border-bottom: 1px solid var(--topbar-border);
-  background: var(--topbar-bg);
+  flex-shrink: 0;
   display: flex;
   align-items: center;
-  padding: 0 20px;
-  gap: 16px;
-  flex-shrink: 0;
+  gap: 12px;
+  background: var(--topbar-bg);
+  border-bottom: 1px solid var(--topbar-border);
 }
+.sidebar-brand { justify-content: space-between; padding: 0 16px 0 20px; }
+.app-bar { padding: 0 20px; }
 
-.topbar-logo {
+.brand {
   display: flex;
   align-items: center;
   gap: 10px;
+  min-width: 0;
   font-weight: 800;
   font-size: 14px;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--text);
-  flex-shrink: 0;
+  white-space: nowrap;
 }
 
-.topbar-logo-box {
+.brand-box {
+  flex-shrink: 0;
   width: 28px;
   height: 28px;
   border: 1.5px solid var(--amber);
@@ -238,16 +242,14 @@ body {
   justify-content: center;
 }
 
-.topbar-logo-box img {
+.brand-box img {
   width: 40px;
   height: 40px;
   object-fit: contain;
   filter: var(--logo-filter);
 }
 
-.topbar-logo-box svg { width: 13px; height: 13px; stroke: var(--amber); }
-
-.topbar-div { width: 1px; height: 24px; background: var(--topbar-border); flex-shrink: 0; }
+.brand-box svg { width: 13px; height: 13px; stroke: var(--amber); }
 
 .load-btn {
   display: flex;
@@ -279,20 +281,6 @@ body {
 .load-btn:hover { background: var(--amber-mid); border-color: var(--amber); }
 .load-btn svg { width: 13px; height: 13px; stroke: currentColor; flex-shrink: 0; }
 
-
-.topbar-status {
-  margin-left: auto;
-  font-family: var(--mono);
-  font-size: 12px;
-  color: var(--text-muted);
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
-}
-
-.dot { width: 6px; height: 6px; border-radius: 50%; background: var(--text-dim); flex-shrink: 0; transition: background 0.3s; }
-.dot.on { background: var(--success); }
 
 .body {
   position: relative;
@@ -398,43 +386,32 @@ body.resizing-sidebar * { cursor: col-resize !important; }
   display: none;
 }
 
-/* Sidebar footer */
-.sidebar-footer {
-  margin-top: auto;
-  border-top: 1px solid var(--divider);
-  padding: 10px 12px 12px;
-  flex-shrink: 0;
-}
+/* Settings: a round icon button at the right end of the app bar. It stays highlighted
+   while Settings is open, and pressing it again goes back. */
 .settings-btn {
-  width: 100%;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid var(--border-hover);
+  background: var(--surface);
+  color: var(--text-muted);
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--surface2);
-  color: var(--text-muted);
-  padding: 8px 10px;
   cursor: pointer;
-  transition: all 0.13s;
-  font-family: var(--mono);
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  flex-shrink: 0;
+  padding: 0;
+  transition: all 0.15s;
 }
 .settings-btn:hover,
+.settings-btn:focus-visible,
 .settings-btn.active {
-  border-color: var(--amber);
+  border-color: var(--accent-strong);
   color: var(--amber);
   background: var(--amber-dim);
+  outline: none;
 }
-.settings-btn svg {
-  width: 14px;
-  height: 14px;
-  stroke: currentColor;
-  flex-shrink: 0;
-}
+.settings-btn svg { width: 16px; height: 16px; stroke: currentColor; }
 
 /* BOOK PICKER — the dropdown in the sidebar header (multi-book mode lists the books in it) */
 .book-picker { position: relative; margin-top: 5px; }
@@ -856,14 +833,15 @@ body.resizing-sidebar * { cursor: col-resize !important; }
 .right-empty h2 { font-size: 14px; font-weight: 700; color: var(--text-muted); }
 .right-empty p { font-size: 11px; font-family: var(--mono); line-height: 1.6; max-width: 200px; }
 
+/* Second bar, above the password list: search, how many passwords, New Password */
 .pw-toolbar {
-  padding: 12px 20px;
+  padding: 10px 20px;
   border-bottom: 1px solid var(--divider);
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 14px;
   flex-shrink: 0;
-  background: var(--topbar-bg);;
+  background: var(--topbar-bg);
 }
 
 .sidebar-toggle-btn {
@@ -891,13 +869,21 @@ body.resizing-sidebar * { cursor: col-resize !important; }
 }
 .sidebar-toggle-btn svg { width: 15px; height: 15px; stroke: currentColor; }
 .sidebar-close-btn { display: none; }
-.sidebar-toggle-empty {
-  position: absolute;
-  top: 12px;
-  left: 20px;
-}
 
-.pw-toolbar-title { font-size: 15px; font-weight: 700; color: var(--text); flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* What the main view is showing: the open collection, or Settings */
+.app-bar-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.app-bar-settings-title { display: none; }
+.col-right.settings-open .app-bar-collection { display: none; }
+.col-right.settings-open .app-bar-settings-title { display: inline; }
 .pw-toolbar-count { font-family: var(--mono); font-size: 11px; color: var(--text-muted); flex-shrink: 0; }
 
 .search-wrap {
@@ -909,7 +895,8 @@ body.resizing-sidebar * { cursor: col-resize !important; }
   border-radius: 7px;
   padding: 0 10px;
   height: 32px;
-  flex-shrink: 0;
+  flex: 0 1 320px;
+  min-width: 0;
   transition: border-color 0.15s;
 }
 
@@ -923,7 +910,8 @@ body.resizing-sidebar * { cursor: col-resize !important; }
   color: var(--text);
   font-family: var(--sans);
   font-size: 12px;
-  width: 150px;
+  flex: 1;
+  min-width: 0;
 }
 
 .search-wrap input::placeholder { color: var(--text-dim); }
@@ -1123,6 +1111,7 @@ body.resizing-attr-col {
 .new-entry-btn:hover { background: var(--amber-mid); border-color: var(--amber); }
 .new-entry-btn svg { width: 12px; height: 12px; stroke: currentColor; flex-shrink: 0; }
 .new-entry-btn.visible { display: flex; }
+.pw-toolbar .new-entry-btn { margin-left: auto; }
 
 .new-coll-btn {
   width: calc(100% - 16px);
@@ -1580,7 +1569,7 @@ body.reordering-attr * { cursor: grabbing !important; }
   gap: 16px;
 }
 
-/* Small confirmation shown in the toolbar after a setting is saved */
+/* Small confirmation shown in the app bar after a setting is saved */
 .settings-saved {
   display: inline-flex;
   align-items: center;
@@ -1699,8 +1688,6 @@ body.reordering-attr * { cursor: grabbing !important; }
 
 @media (max-width: 760px) {
   .settings-scroll { padding: 12px; }
-  /* the shared mobile toolbar is a 3-column grid; this one has an extra item */
-  .pw-toolbar.settings-toolbar { display: flex; }
 }
 .settings-section {
   background: var(--surface);
@@ -2051,18 +2038,9 @@ body.reordering-attr * { cursor: grabbing !important; }
 .modal-footer-info.error { color: #e05555; }
 
 @media (max-width: 760px) {
-  .topbar {
-    padding: 0 12px;
-    gap: 10px;
-  }
-
-  .topbar-logo {
-    font-size: 12px;
-  }
-
-  .topbar-status {
-    display: none;
-  }
+  .sidebar-brand { padding: 0 12px 0 14px; }
+  .app-bar { padding: 0 12px; gap: 10px; }
+  .brand { font-size: 12px; }
 
   .body {
     isolation: isolate;
@@ -2103,45 +2081,29 @@ body.reordering-attr * { cursor: grabbing !important; }
     width: 100%;
   }
 
+  /* search on its own row, then the count and New Password beneath it */
   .pw-toolbar {
     display: grid;
-    grid-template-columns: 32px minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     gap: 10px;
-    padding: 12px;
-  }
-
-  .pw-toolbar-title {
-    grid-column: 2;
-    grid-row: 1;
-    width: 100%;
-  }
-
-  .pw-toolbar-count {
-    grid-column: 3;
-    grid-row: 1;
-    justify-self: end;
-  }
-
-  .new-entry-btn.visible {
-    grid-column: 1 / -1;
-    grid-row: 3;
-    display: flex;
-    width: 100%;
-    justify-content: center;
-    height: 32px;
+    padding: 10px 12px;
   }
 
   .search-wrap {
     grid-column: 1 / -1;
-    grid-row: 2;
     width: 100%;
-    flex-shrink: 1;
   }
 
-  .search-wrap input {
-    width: 100%;
-    min-width: 0;
+  .pw-toolbar-count {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .new-entry-btn.visible {
+    grid-column: 2;
+    grid-row: 2;
+    margin-left: 0;
   }
 
   .pw-list {
@@ -2200,11 +2162,6 @@ body.reordering-attr * { cursor: grabbing !important; }
 
   .pw-attr .act-btn {
     flex: 0 0 auto;
-  }
-
-  .sidebar-toggle-empty {
-    top: 12px;
-    left: 12px;
   }
 }
 

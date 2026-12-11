@@ -51,7 +51,7 @@ function showLockedBook(bookName) {
 
 	collList.innerHTML = '';
 	leftHint.style.display = '';
-	rightPanel.style.display = 'none';
+	hideRightPanel();
 	rightEmpty.style.display = '';
 	newCollBtn.classList.add('hidden');
 	setCollSectionCount(0, null);
@@ -128,7 +128,7 @@ function activateBook(bookName, btn) {
 	else 
 	{
 		activeFile = null;
-		rightPanel.style.display = 'none';
+		hideRightPanel();
 		rightEmpty.style.display = '';
 	}
 }
@@ -235,7 +235,6 @@ async function deleteBook(bookName) {
 		{
 			var remaining = Object.keys(bookHandles).length;
 			setBooksPanelCount(remaining);
-			statusTxt.textContent = remaining + ' password book' + (remaining !== 1 ? 's' : '') + ' found';
 		} 
 		else 
 		{
@@ -255,7 +254,7 @@ async function deleteBook(bookName) {
 			collList.innerHTML = '';
 
 			leftHint.style.display = '';
-			rightPanel.style.display = 'none';
+			hideRightPanel();
 			rightEmpty.style.display = '';
 
 			newCollBtn.classList.add('hidden');

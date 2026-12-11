@@ -24,15 +24,12 @@ async function tryAutoLoadDefault() {
 
 	if (storedPath) 
 	{
-		statusTxt.textContent = 'Loading vault folder…';
-
 		// Load vault contents from disk
 		await loadFromElectronPath(storedPath);
 	} 
 	else 
 	{
 		// No vault folder yet: first launch, or it was disconnected in Settings
-		statusTxt.textContent = 'No vault folder set';
 		setNoFolderState(true);
 		openFolderSetupModal('none');
 		refreshVaultFolderSettings();
@@ -91,7 +88,6 @@ async function loadVaultFolderContents(vaultPath) {
 		// If folder missing or unreadable
 		if (!data) 
 		{
-			statusTxt.textContent = 'Vault folder not found: ' + vaultPath;
 			setNoFolderState(true);
 			openFolderSetupModal('missing', vaultPath);
 			return;
@@ -197,8 +193,6 @@ async function loadVaultFolderContents(vaultPath) {
 			booksList.innerHTML = '';
 			addBookBtn(data.name, true);
 			setSelectedBook(data.name);
-			dot.classList.add('on');
-			statusTxt.textContent = 'Encrypted book — unlock to load collections';
 			leftHint.style.display = '';
 
 		// Empty Vault
@@ -214,7 +208,7 @@ async function loadVaultFolderContents(vaultPath) {
 			enterMultiBookMode([]);
 		}
 	} catch (err) {
-		statusTxt.textContent = 'Could not load the vault folder: ' + err.message;
+		showToast('Could not load the vault folder: ' + err.message);
 	}
 }
 
@@ -319,8 +313,4 @@ async function rescanVaultFolder() {
 
 	setBooksPanelCount(total);
 
-	statusTxt.textContent =
-		total + ' password book' +
-		(total !== 1 ? 's' : '') +
-		' found';
 }

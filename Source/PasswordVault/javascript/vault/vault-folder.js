@@ -49,16 +49,32 @@ async function confirmLeaveVault() {
 	);
 }
 
+// What to tell the person after a vault folder was created (or an existing one reused)
+function createdMessage(result, createdText, reusedText) {
+	if (result.starterBook) return createdText + ', with a \u201c' + result.starterBook + '\u201d book ready';
+	return result.existed ? reusedText : createdText;
+}
+
 // Make vaultPath THE vault folder: remember it, drop whatever was open, load it.
-async function useVaultFolder(vaultPath, message) {
+// `created` is the result of creating the folder: a brand-new vault opens on its starter book.
+async function useVaultFolder(vaultPath, message, created) {
 	await window.electronAPI.setDefaultPath(vaultPath);
+	if (created && created.starterBook) saveLastBook(vaultPath, created.starterBook);
 
 	resetVaultState();
 	setNoFolderState(false);
 	closeFolderSetupModal();
-	statusTxt.textContent = 'Loading vault folder…';
 
 	await loadFromElectronPath(vaultPath);
+
+	// A brand-new vault opens straight on its starter collection. "All Passwords" has no
+	// New Password button (it can't know which collection to add to), so landing there
+	// would leave a first-time user with nothing to click.
+	if (created && created.starterBook && activeBookName === created.starterBook) {
+		var starterBtn = findByData(collList, 'file', created.starterCollection);
+		if (starterBtn) openCollection(created.starterCollection, starterBtn);
+	}
+
 	if (message) showToast(message);
 }
 
@@ -69,9 +85,7 @@ var createVaultFolderAutomatically = guardedFolderAction(async function () {
 	var result = await window.electronAPI.createDefaultVault();
 	if (result.error) throw new Error(result.error);
 
-	await useVaultFolder(result.path, result.existed
-		? 'Using your existing \u201c' + folderLabel(result.path) + '\u201d folder'
-		: 'Vault folder created: ' + folderLabel(result.path));
+	await useVaultFolder(result.path, createdMessage(result, 'Vault folder created: ' + folderLabel(result.path), 'Using your existing \u201c' + folderLabel(result.path) + '\u201d folder'), result);
 	return true;
 });
 
@@ -85,9 +99,7 @@ var createVaultFolderAtChosenLocation = guardedFolderAction(async function () {
 	var result = await window.electronAPI.createVaultFolderIn(parent);
 	if (result.error) throw new Error(result.error);
 
-	await useVaultFolder(result.path, result.existed
-		? 'Using the existing \u201c' + folderLabel(result.path) + '\u201d folder in ' + folderLabel(parent)
-		: 'Vault folder created in ' + folderLabel(parent));
+	await useVaultFolder(result.path, createdMessage(result, 'Vault folder created in ' + folderLabel(parent), 'Using the existing \u201c' + folderLabel(result.path) + '\u201d folder in ' + folderLabel(parent)), result);
 	return true;
 });
 

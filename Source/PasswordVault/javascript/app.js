@@ -19,12 +19,10 @@ function updateSidebarToggleUi() {
 	var open = isSidebarOpen();
 	var label = open ? 'Collapse sidebar' : 'Show sidebar';
 
-	[sidebarToggleBtn, sidebarToggleEmptyBtn, sidebarToggleSettingsBtn].forEach(function (btn) {
-		if (!btn) return;
-		btn.setAttribute('aria-expanded', open ? 'true' : 'false');
-		btn.setAttribute('aria-label', label);
-		btn.title = label;
-	});
+	if (!sidebarToggleBtn) return;
+	sidebarToggleBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+	sidebarToggleBtn.setAttribute('aria-label', label);
+	sidebarToggleBtn.title = label;
 }
 
 function toggleSidebar() {
@@ -46,8 +44,6 @@ function closeSidebarOverlay() {
 }
 
 if (sidebarToggleBtn) sidebarToggleBtn.addEventListener('click', toggleSidebar);
-if (sidebarToggleEmptyBtn) sidebarToggleEmptyBtn.addEventListener('click', toggleSidebar);
-if (sidebarToggleSettingsBtn) sidebarToggleSettingsBtn.addEventListener('click', toggleSidebar);
 if (sidebarCloseBtn) sidebarCloseBtn.addEventListener('click', closeSidebarOverlay);
 
 if (sidebarNarrowQuery.addEventListener) {
@@ -78,11 +74,8 @@ function refreshActiveView() {
 
 	var source = activeFile === '__all__' ? getAllStampedEntries() : collections[activeFile];
 
-	var filtered = source.filter(function (e) {
-		return e.name.toLowerCase().includes(q) || e.attrs.some(function (a) {
-			return a.key.toLowerCase().includes(q) || a.val.toLowerCase().includes(q);
-		});
-	});
+	// Hidden (secret) values are not searched, see entryMatchesSearch
+	var filtered = source.filter(function (e) { return entryMatchesSearch(e, q); });
 
 	renderPasswords(filtered);
 }

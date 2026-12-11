@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { createVaultLocation, isIgnoredFolder, VAULT_FOLDER_NAME } = require('../vault-location');
+const { createVaultLocation, isIgnoredFolder, VAULT_FOLDER_NAME, STARTER_BOOK_NAME, STARTER_COLLECTION_FILE } = require('../vault-location');
 
 function setup(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pv-location-'));
@@ -23,7 +23,7 @@ test('the automatic location is "Password Vault" inside Documents', (t) => {
 test('create automatically makes Documents too when it is missing', (t) => {
   const { documents, location } = setup(t);
   const result = location.createAutomatically();
-  assert.deepEqual(result, { path: path.join(documents, VAULT_FOLDER_NAME), existed: false });
+  assert.deepEqual(result, { path: path.join(documents, VAULT_FOLDER_NAME), existed: false, starterBook: 'Passwords', starterCollection: 'My Passwords.txt' });
   assert.ok(fs.statSync(result.path).isDirectory());
 });
 
@@ -42,7 +42,7 @@ test('create in a chosen location puts "Password Vault" inside it', (t) => {
   const { root, location } = setup(t);
   const parent = path.join(root, 'Drive');
   fs.mkdirSync(parent);
-  assert.deepEqual(location.createIn(parent), { path: path.join(parent, VAULT_FOLDER_NAME), existed: false });
+  assert.deepEqual(location.createIn(parent), { path: path.join(parent, VAULT_FOLDER_NAME), existed: false, starterBook: 'Passwords', starterCollection: 'My Passwords.txt' });
 });
 
 test('create in refuses a missing location, a file, and a file in the way', (t) => {
@@ -99,4 +99,68 @@ test('describe returns null for something it cannot read', (t) => {
 test('folders that are never books', () => {
   for (const n of ['.git', '$RECYCLE.BIN', 'System Volume Information', 'node_modules']) assert.equal(isIgnoredFolder(n), true, n);
   assert.equal(isIgnoredFolder('Personal'), false);
+});
+
+test('a new vault folder starts with a "Passwords" book holding a "My Passwords" collection', (t) => {
+  const { documents, location } = setup(t);
+  const result = location.createAutomatically();
+
+  assert.equal(result.starterBook, 'Passwords');
+  assert.equal(STARTER_BOOK_NAME, 'Passwords');
+  assert.equal(STARTER_COLLECTION_FILE, 'My Passwords.txt');
+  assert.deepEqual(fs.readdirSync(path.join(documents, VAULT_FOLDER_NAME)), ['Passwords']);
+  assert.deepEqual(fs.readdirSync(path.join(documents, VAULT_FOLDER_NAME, 'Passwords')), ['My Passwords.txt']);
+  assert.equal(fs.readFileSync(path.join(documents, VAULT_FOLDER_NAME, 'Passwords', 'My Passwords.txt'), 'utf8'), '');
+
+  // and it now looks like a vault to the app
+  assert.equal(location.describe(result.path).state, 'vault');
+});
+
+test('creating again does not add a second starter book or touch what is there', (t) => {
+  const { documents, location } = setup(t);
+  const first = location.createAutomatically();
+  touch(first.path, 'Passwords', 'My Passwords.txt'); // overwrite with content ("x")
+
+  const second = location.createAutomatically();
+  assert.equal(second.existed, true);
+  assert.equal(second.starterBook, null);
+  assert.equal(second.starterCollection, null);
+  assert.equal(fs.readFileSync(path.join(documents, VAULT_FOLDER_NAME, 'Passwords', 'My Passwords.txt'), 'utf8'), 'x');
+  assert.deepEqual(fs.readdirSync(path.join(documents, VAULT_FOLDER_NAME)), ['Passwords']);
+});
+
+test('an existing but empty "Password Vault" folder gets the starter book', (t) => {
+  const { root, location } = setup(t);
+  fs.mkdirSync(path.join(root, VAULT_FOLDER_NAME));
+  const result = location.createIn(root);
+  assert.equal(result.existed, true);
+  assert.equal(result.starterBook, 'Passwords');
+});
+
+test('an existing vault folder with anything in it is left exactly as it is', (t) => {
+  const { root, location } = setup(t);
+  const dir = path.join(root, VAULT_FOLDER_NAME);
+  touch(dir, 'Work', 'Tools.txt');
+
+  const result = location.createIn(root);
+  assert.equal(result.starterBook, null);
+  assert.deepEqual(fs.readdirSync(dir), ['Work']);
+
+  // even if what is in it is not a vault at all
+  const other = path.join(root, 'sub');
+  fs.mkdirSync(other);
+  touch(other, VAULT_FOLDER_NAME, 'notes.pdf');
+  assert.equal(location.createIn(other).starterBook, null);
+  assert.deepEqual(fs.readdirSync(path.join(other, VAULT_FOLDER_NAME)), ['notes.pdf']);
+});
+
+test('if the starter book cannot be written, the folder is still created', (t) => {
+  const { root } = setup(t);
+  const failing = { ...fs, writeFileSync: () => { throw new Error('disk full'); } };
+  const location = createVaultLocation({ app: { getPath: () => root }, fs: failing });
+
+  const result = location.createIn(root);
+  assert.equal(result.starterBook, null);
+  assert.equal(result.existed, false);
+  assert.ok(fs.statSync(result.path).isDirectory());
 });

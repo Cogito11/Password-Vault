@@ -10,27 +10,24 @@
 </head>
 <body>
 
-<div class="topbar">
-
-  <div class="topbar-logo">
-    <div class="topbar-logo-box">
-      <img src="assets/logos/Password Vault Logo.png" alt="Description of image" width="40" height="40">
-    </div>
-    Password Vault
-  </div>
-
-  <div class="topbar-div"></div>
-
-  <div class="topbar-status">
-    <div class="dot" id="dot"></div>
-    <span id="statusTxt">No vault folder set</span>
-  </div>
-
-</div>
-
 <div class="body">
 
   <div class="col-left" id="sidebarPanel">
+
+    <div class="sidebar-brand">
+      <div class="brand">
+        <div class="brand-box">
+          <img src="assets/logos/Password Vault Logo.png" alt="" width="40" height="40">
+        </div>
+        Password Vault
+      </div>
+      <button class="sidebar-toggle-btn sidebar-close-btn" id="sidebarCloseBtn" title="Hide sidebar" aria-label="Hide sidebar" aria-controls="sidebarPanel">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="4" width="18" height="16" rx="2"/>
+          <path d="M9 4v16"/>
+        </svg>
+      </button>
+    </div>
 
     <div class="col-head">
       <div class="col-head-text">
@@ -74,12 +71,6 @@
           </button>
         </div>
       </div>
-      <button class="sidebar-toggle-btn sidebar-close-btn" id="sidebarCloseBtn" title="Hide sidebar" aria-label="Hide sidebar" aria-controls="sidebarPanel">
-        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <rect x="3" y="4" width="18" height="16" rx="2"/>
-          <path d="M9 4v16"/>
-        </svg>
-      </button>
     </div>
 
     <!-- Collections sub-head: shown in multi-book mode -->
@@ -102,16 +93,6 @@
       <div class="left-hint" id="leftHint">Select a book to<br>load collections.</div>
     </div>
 
-    <div class="sidebar-footer">
-      <button class="settings-btn" id="settingsBtn" title="Open settings" aria-label="Open settings" aria-pressed="false">
-        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="12" cy="12" r="3"></circle>
-          <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 0 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 0 1-4 0v-.2a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 0 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 0 1 0-4h.2a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 0 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 0 1 4 0v.2a1.7 1.7 0 0 0 1 1.5h.1a1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 0 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 0 1 0 4h-.2a1.7 1.7 0 0 0-1.5 1z"></path>
-        </svg>
-        <span>Settings</span>
-      </button>
-    </div>
-
   </div>
 
   <!-- Drag to resize the sidebar (wide layout only) -->
@@ -119,13 +100,31 @@
 
   <div class="col-right">
 
-    <div id="rightEmpty" class="right-empty">
-      <button class="sidebar-toggle-btn sidebar-toggle-empty" id="sidebarToggleEmptyBtn" title="Show sidebar" aria-label="Show sidebar" aria-expanded="true" aria-controls="sidebarPanel">
+    <!-- App bar: sidebar toggle, what is open, and Settings. Always visible. -->
+    <div class="app-bar">
+      <button class="sidebar-toggle-btn" id="sidebarToggleBtn" title="Collapse sidebar" aria-label="Collapse sidebar" aria-expanded="true" aria-controls="sidebarPanel">
         <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <rect x="3" y="4" width="18" height="16" rx="2"/>
           <path d="M9 4v16"/>
         </svg>
       </button>
+      <div class="app-bar-title">
+        <span class="app-bar-collection" id="panelTitle"></span>
+        <span class="app-bar-settings-title">Settings</span>
+      </div>
+      <span class="settings-saved" id="settingsSaved" role="status" aria-live="polite">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+        Saved
+      </span>
+      <button class="settings-btn" id="settingsBtn" title="Open settings" aria-label="Open settings" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 0 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 0 1-4 0v-.2a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 0 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 0 1 0-4h.2a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 0 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 0 1 4 0v.2a1.7 1.7 0 0 0 1 1.5h.1a1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 0 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 0 1 0 4h-.2a1.7 1.7 0 0 0-1.5 1z"></path>
+        </svg>
+      </button>
+    </div>
+
+    <div id="rightEmpty" class="right-empty">
       <div class="right-empty-icon">
         <svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
           <rect x="3" y="11" width="18" height="11" rx="2"/>
@@ -146,13 +145,13 @@
 
     <div id="rightPanel" style="display:none; flex-direction:column; flex:1; min-height:0; overflow:hidden;">
       <div class="pw-toolbar">
-        <button class="sidebar-toggle-btn" id="sidebarToggleBtn" title="Collapse sidebar" aria-label="Collapse sidebar" aria-expanded="true" aria-controls="sidebarPanel">
+        <div class="search-wrap">
           <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="3" y="4" width="18" height="16" rx="2"/>
-            <path d="M9 4v16"/>
+            <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
           </svg>
-        </button>
-        <div class="pw-toolbar-title" id="panelTitle"></div>
+          <input id="searchInput" type="text" placeholder="Search…" aria-label="Search passwords">
+        </div>
+
         <div class="pw-toolbar-count" id="panelCount"></div>
 
         <button class="new-entry-btn" id="newEntryBtn">
@@ -161,14 +160,6 @@
           </svg>
           New Password
         </button>
-
-        <div class="search-wrap">
-          <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
-          </svg>
-          <input id="searchInput" type="text" placeholder="Search…">
-        </div>
-
       </div>
       <div class="pw-list" id="pwList"></div>
     </div>
@@ -176,23 +167,6 @@
     <!-- Settings view: replaces the password list while the Settings button is active.
          Changes are saved automatically as they're made. -->
     <div id="settingsView" class="settings-view">
-      <div class="pw-toolbar settings-toolbar">
-        <button class="sidebar-toggle-btn" id="sidebarToggleSettingsBtn" title="Collapse sidebar" aria-label="Collapse sidebar" aria-expanded="true" aria-controls="sidebarPanel">
-          <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="3" y="4" width="18" height="16" rx="2"/>
-            <path d="M9 4v16"/>
-          </svg>
-        </button>
-        <div class="pw-toolbar-title">Settings</div>
-        <span class="settings-saved" id="settingsSaved" role="status" aria-live="polite">
-          <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
-          Saved
-        </span>
-        <button class="modal-close" id="settingsClose" title="Close settings" aria-label="Close settings">
-          <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
-        </button>
-      </div>
-
       <div class="settings-scroll">
         <div class="settings-stack">
 

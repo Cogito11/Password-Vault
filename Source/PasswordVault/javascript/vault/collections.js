@@ -202,7 +202,7 @@ async function deleteCollection(filename) {
 			activeFile = null;
 
 			// Hide main panel
-			rightPanel.style.display = 'none';
+			hideRightPanel();
 
 			// Show empty state
 			rightEmpty.style.display = '';

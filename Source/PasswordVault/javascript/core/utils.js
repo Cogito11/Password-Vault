@@ -260,3 +260,16 @@ function isSecretKey(key) {
 	var joined = words.join(' ');
 	return SECRET_PHRASES.test(joined) || joined.indexOf('mot de passe') !== -1;
 }
+
+// Does an entry match what was typed in the search box? `query` must already be lower-case.
+// Searches the entry name, the field names and the values of fields that are shown. The
+// values of hidden (secret) fields are never searched: otherwise the results would reveal
+// that a hidden password contains whatever was typed.
+function entryMatchesSearch(entry, query) {
+	if (String(entry.name).toLowerCase().indexOf(query) !== -1) return true;
+
+	return entry.attrs.some(function (a) {
+		if (String(a.key).toLowerCase().indexOf(query) !== -1) return true;
+		return !isSecretKey(a.key) && String(a.val).toLowerCase().indexOf(query) !== -1;
+	});
+}

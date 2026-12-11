@@ -9,6 +9,12 @@ const path = require('path');
 // The folder the app creates for you
 const VAULT_FOLDER_NAME = 'Password Vault';
 
+// What a brand-new vault folder starts with, so there is somewhere to put the first
+// password: a book called "Passwords" holding a collection called "My Passwords".
+// (A collection is a .txt file in the book's folder.)
+const STARTER_BOOK_NAME = 'Passwords';
+const STARTER_COLLECTION_FILE = 'My Passwords.txt';
+
 // Folders that should never be treated as password books
 function isIgnoredFolder(name) {
   return name.startsWith('.') || name === '$RECYCLE.BIN' || name === 'System Volume Information' || name === 'node_modules';
@@ -21,8 +27,11 @@ function createVaultLocation({ app, fs }) {
   }
 
   // Create (or reuse) a "Password Vault" folder inside `parentDir`.
-  // Never overwrites anything: an existing folder is reused as it is.
-  // Returns { path, existed }; throws an Error with a readable message.
+  // Never overwrites anything: an existing folder is reused as it is, and the starter
+  // book is only added when the folder is empty (so an existing vault is left alone).
+  // Returns { path, existed, starterBook, starterCollection }: the names of the book and collection
+  // that were just added (both null if the folder already had things in it).
+  // Throws an Error with a readable message.
   function createIn(parentDir) {
     if (typeof parentDir !== 'string' || !parentDir) throw new Error('No location was chosen.');
 
@@ -44,7 +53,25 @@ function createVaultLocation({ app, fs }) {
     // Not recursive: the parent was checked above, so this only ever creates the one folder
     if (!existing) fs.mkdirSync(target);
 
-    return { path: target, existed: !!existing };
+    const starterBook = seedStarterBook(target);
+    return { path: target, existed: !!existing, starterBook, starterCollection: starterBook ? STARTER_COLLECTION_FILE : null };
+  }
+
+  // Give an empty vault folder its first book and collection. Returns the book's name. Does nothing (and returns
+  // null) if the folder has anything in it, and never overwrites. A failure here is not
+  // worth failing the whole setup for: the book can be created from the app instead.
+  function seedStarterBook(vaultDir) {
+    try {
+      const info = describe(vaultDir);
+      if (!info || info.state !== 'empty') return null;
+
+      const bookDir = path.join(vaultDir, STARTER_BOOK_NAME);
+      fs.mkdirSync(bookDir);
+      fs.writeFileSync(path.join(bookDir, STARTER_COLLECTION_FILE), '', { flag: 'wx' });
+      return STARTER_BOOK_NAME;
+    } catch (e) {
+      return null;
+    }
   }
 
   // "Create automatically": Documents/Password Vault, making Documents itself if a
@@ -97,7 +124,7 @@ function createVaultLocation({ app, fs }) {
     return { state: onlyEmptyFolders ? 'vault' : 'unrecognised', itemCount: visible.length };
   }
 
-  return { autoPath, createIn, createAutomatically, describe };
+  return { autoPath, createIn, createAutomatically, describe, seedStarterBook };
 }
 
-module.exports = { VAULT_FOLDER_NAME, isIgnoredFolder, createVaultLocation };
+module.exports = { VAULT_FOLDER_NAME, STARTER_BOOK_NAME, STARTER_COLLECTION_FILE, isIgnoredFolder, createVaultLocation };

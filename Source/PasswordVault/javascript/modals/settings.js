@@ -7,7 +7,6 @@
 	var settingsBtn = document.getElementById('settingsBtn');
 	var settingsView = document.getElementById('settingsView');
 	var colRight = settingsView ? settingsView.parentElement : null;
-	var settingsClose = document.getElementById('settingsClose');
 	var settingsSaved = document.getElementById('settingsSaved');
 	var settingsCharsHint = document.getElementById('settingsCharsHint');
 	var settingsVersion = document.getElementById('settingsVersion');
@@ -181,6 +180,8 @@
 		if (settingsBtn) {
 			settingsBtn.classList.add('active');
 			settingsBtn.setAttribute('aria-pressed', 'true');
+			settingsBtn.title = 'Close settings';
+			settingsBtn.setAttribute('aria-label', 'Close settings');
 		}
 
 		colRight.classList.add('settings-open');
@@ -200,6 +201,8 @@
 		if (settingsBtn) {
 			settingsBtn.classList.remove('active');
 			settingsBtn.setAttribute('aria-pressed', 'false');
+			settingsBtn.title = 'Open settings';
+			settingsBtn.setAttribute('aria-label', 'Open settings');
 		}
 
 		// Put the sidebar highlight back (skipped if that button has since been
@@ -227,8 +230,11 @@
 		openExternalLink(link.getAttribute('data-external-link'));
 	});
 
-	if (settingsBtn) settingsBtn.addEventListener('click', openSettingsView);
-	if (settingsClose) settingsClose.addEventListener('click', closeSettingsView);
+	// The gear opens Settings, and pressing it again goes back to what was showing
+	if (settingsBtn) settingsBtn.addEventListener('click', function () {
+		if (isSettingsOpen()) closeSettingsView();
+		else openSettingsView();
+	});
 
 	// Length: the number follows the slider while dragging, the value is saved
 	// once on release (or after a keyboard adjustment) rather than on every tick.

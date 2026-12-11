@@ -28,7 +28,7 @@ Your passwords live in files on your own computer, so there is no account, no cl
 ## Getting started
 
 1. [Download](#download) and install Password Vault.
-2. On first launch the app asks for a vault folder, the one folder that holds everything. It can create a **Password Vault** folder in your Documents for you, create one wherever you choose, or use a folder you already have. You can change it later in Settings.
+2. On first launch the app asks for a vault folder, the one folder that holds everything. It can create a **Password Vault** folder in your Documents for you, create one wherever you choose, or use a folder you already have. A new vault folder starts with a **Passwords** book holding a **My Passwords** collection, so you can add your first password straight away. You can change the folder later in Settings (the gear at the top right).
 3. Inside it, create a book for each area of your life, such as Personal, Work, or Finance.
 
 Point the vault folder at the whole folder to manage all your books together, or directly at a single book if you only have a few accounts. Switch between books from the dropdown at the top of the sidebar; the app reopens the one you were last using (an encrypted book waits, locked, until you press Unlock). Edit, Lock and Unlock sit right under the dropdown, and deleting a book is in its Edit dialog.
