@@ -41,8 +41,8 @@ function openAllCollections(btn) {
 	// Reset search field
 	searchInput.value = '';
 
-	// Hide new entry button since all isnt a specific collection
-	newEntryBtn.classList.remove('visible');
+	// New Password is available here too: the dialog asks which collection it goes into
+	syncNewEntryBtn();
 
 	// Show right panel (Hide empty state)
 	rightEmpty.style.display = 'none';
@@ -55,6 +55,13 @@ function openAllCollections(btn) {
 	closeSidebarOverlay();
 }
 
+
+// New Password shows in a collection, and in All Passwords when the book has at least one
+// collection for the dialog to offer. Not when no collection is open.
+function syncNewEntryBtn() {
+	var canAdd = !!activeFile && (activeFile !== '__all__' || Object.keys(collections).length > 0);
+	newEntryBtn.classList.toggle('visible', canAdd);
+}
 
 // Open a single collection (file) and display its entries.
 // @param {string} filename - The collection file name (Ex: "School Passwords.txt")
@@ -209,8 +216,13 @@ async function deleteCollection(filename) {
 
 			// Hide new entry button
 			newEntryBtn.classList.remove('visible');
+		}
 
-			// Reset the Collections header's "Selected:" line
+		// All Passwords still lists what was in the deleted collection until it is redrawn,
+		// and may have nothing left to add to
+		if (activeFile === '__all__') {
+			refreshActiveView();
+			syncNewEntryBtn();
 		}
 
 		// Success feedback

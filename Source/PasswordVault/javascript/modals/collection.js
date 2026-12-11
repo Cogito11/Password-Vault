@@ -1,6 +1,14 @@
 // MODALS / COLLECTION - new collection modal and add-entry modal
 // Both share the same overlay, entryModalMode switches between them.
 
+// The collection last added to from All Passwords, per book, so adding several passwords in
+// a row from there doesn't mean choosing the collection every time
+var lastEntryTarget = {};
+
+function entryTargetKey() {
+	return isMultiBookMode ? (activeBookName || '') : '';
+}
+
 // Open / close
 
 newCollBtn.addEventListener('click', openModal);
@@ -25,6 +33,7 @@ function openModal() {
 	
 	document.getElementById('collModalTitle').textContent = 'New Collection';
 	document.querySelector('#modalOverlay .modal-field').style.display = '';
+	entryTargetField.style.display = 'none';
 	
 	addDefaultAttrRows();
 	
@@ -33,8 +42,17 @@ function openModal() {
 	setTimeout(function () { window.focus(); collNameInput.focus(); }, 100);
 }
 
-// Open the modal in "add entry" mode (target is the currently open collection).
+// Open the modal in "add entry" mode. The passwords go into the collection picked in the
+// dropdown: the open collection to start with, or (from All Passwords) the one used last.
 function openEntryModal() {
+	var files = Object.keys(collections).sort();
+
+	// Nothing to add to (the button is hidden in this case, so this is only a safety net)
+	if (!files.length) {
+		showToast('Create a collection first');
+		return;
+	}
+
 	entryModalMode = 'entry';
 
 	modalEntryList = [];
@@ -45,10 +63,22 @@ function openEntryModal() {
 	entryCountLbl.textContent = '0 added';
 	saveCollBtn.disabled = true;
 	saveCollBtn.textContent = 'Add to Collection';
-	modalInfo.textContent = 'Add passwords then save to the collection file.';
+	modalInfo.textContent = 'Add one or more passwords, then save.';
 	
-	document.getElementById('collModalTitle').textContent = 'New Password \u2014 ' + activeFile.replace(/\.txt$/i, '');
+	document.getElementById('collModalTitle').textContent = 'New Password';
 	document.querySelector('#modalOverlay .modal-field').style.display = 'none';
+
+	entryTargetSelect.innerHTML = '';
+	files.forEach(function (file) {
+		var opt = document.createElement('option');
+		opt.value = file;
+		opt.textContent = file.replace(/\.txt$/i, '');
+		entryTargetSelect.appendChild(opt);
+	});
+
+	var preferred = activeFile === '__all__' ? lastEntryTarget[entryTargetKey()] : activeFile;
+	entryTargetSelect.value = files.indexOf(preferred) !== -1 ? preferred : files[0];
+	entryTargetField.style.display = '';
 	
 	addDefaultAttrRows();
 	
@@ -60,6 +90,7 @@ function openEntryModal() {
 function closeModal() {
 	modalOverlay.classList.remove('open');
 	document.querySelector('#modalOverlay .modal-field').style.display = '';
+	entryTargetField.style.display = 'none';
 }
 
 // Attribute row builders 

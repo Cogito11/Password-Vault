@@ -37,15 +37,12 @@ vaultUnlockPw.addEventListener('keydown', function (e) {
 	if (e.key === 'Enter') vaultUnlockBtn.click();
 });
 
-// Unlock attempt
-
-vaultUnlockBtn.addEventListener('click', async function () {
-	var pw = vaultUnlockPw.value;
-	if (!pw) return;
-
-	vaultUnlockBtn.disabled = true;
-	vaultUnlockBtn.textContent = 'Unlocking\u2026';
-	vaultUnlockError.style.display = 'none';
+// Decrypt a book with its password and open it. Throws if that fails; err.stage says how far
+// it got ('read', 'check', 'decrypt' or 'parse') so the caller can explain what went wrong.
+// Used by the unlock prompt, and right after a book is created (its password is already known).
+// options.quiet skips the "unlocked" toast.
+async function unlockBookWithPassword(bookName, pw, options) {
+	var quiet = !!(options && options.quiet);
 
 	// How far unlocking got, so a failure can be explained accurately
 	var stage = 'read';
@@ -53,7 +50,7 @@ vaultUnlockBtn.addEventListener('click', async function () {
 	try {
 		// Read vault.enc
 		var encPath = isMultiBookMode
-			? window.vault.joinPath(bookHandles[unlockingBookName].path, 'vault.enc')
+			? window.vault.joinPath(bookHandles[bookName].path, 'vault.enc')
 			: window.vault.joinPath(_electronVaultPath, 'vault.enc');
 
 		var buf = new Uint8Array(window.vault.readFileBin(encPath));
@@ -77,28 +74,28 @@ vaultUnlockBtn.addEventListener('click', async function () {
 
 		if (isMultiBookMode) 
 		{
-			var info = bookHandles[unlockingBookName];
+			var info = bookHandles[bookName];
 			info.key = key;
 			info.salt = salt;
 			info.collections = payload.collections || {};
 			info.isUnlocked = true;
 
-			var meta = document.getElementById('book-meta-' + unlockingBookName);
+			var meta = document.getElementById('book-meta-' + bookName);
 			if (meta) 
 			{
 				var cnt = Object.keys(info.collections).length;
 				meta.textContent = cnt + ' collection' + (cnt !== 1 ? 's' : '') + ' \xb7 encrypted';
 			}
 
-			var bookBtn = findByData(booksList, 'book', unlockingBookName);
+			var bookBtn = findByData(booksList, 'book', bookName);
 			if (bookBtn) 
 			{
 				var lk = bookBtn.querySelector('.book-lock');
 				if (lk) lk.remove();
 			}
 
-			activateBook(unlockingBookName, bookBtn);
-			showToast(unlockingBookName + ' unlocked');
+			activateBook(bookName, bookBtn);
+			if (!quiet) showToast(bookName + ' unlocked');
 			unlockingBookName = null;
 
 		} 
@@ -130,10 +127,30 @@ vaultUnlockBtn.addEventListener('click', async function () {
 			});
 
 			buildSidebar(results);
-			showToast(vaultName() + ' unlocked');
+			if (!quiet) showToast(vaultName() + ' unlocked');
 		}
 		
 	} catch (err) {
+		err.stage = stage;
+		throw err;
+	}
+}
+
+// Unlock attempt
+
+vaultUnlockBtn.addEventListener('click', async function () {
+	var pw = vaultUnlockPw.value;
+	if (!pw) return;
+
+	vaultUnlockBtn.disabled = true;
+	vaultUnlockBtn.textContent = 'Unlocking\u2026';
+	vaultUnlockError.style.display = 'none';
+
+	try {
+		await unlockBookWithPassword(unlockingBookName, pw);
+	} catch (err) {
+		var stage = err.stage || 'read';
+
 		// Mention the backup copy if there is one
 		var hasBackup = false;
 		try {

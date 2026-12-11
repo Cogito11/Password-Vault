@@ -227,6 +227,11 @@ function findByData(root, name, value) {
 }
 
 
+// The collection every new book starts with, and the one a brand-new vault folder's starter
+// book holds (main process: STARTER_COLLECTION_FILE in vault-location.js, kept in step by a test)
+var DEFAULT_COLLECTION_FILE = 'My Passwords.txt';
+
+
 // ═══════════════════════════════
 // SECRET FIELDS - which attributes are hidden by default
 // ═══════════════════════════════

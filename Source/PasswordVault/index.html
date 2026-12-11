@@ -743,6 +743,12 @@
         <input class="modal-input" id="collNameInput" type="text" placeholder="e.g. Social Media, Work Accounts…">
       </div>
 
+      <!-- Add Password mode only: which collection the passwords go into -->
+      <div class="modal-field" id="entryTargetField" style="display:none;">
+        <div class="modal-label">Add to Collection</div>
+        <select class="modal-input" id="entryTargetSelect" aria-label="Collection to add the passwords to"></select>
+      </div>
+
       <div class="modal-field">
         <div class="modal-label">Passwords &nbsp;<span id="entryCountLabel" style="color:var(--text-muted);font-size:9px;">0 added</span></div>
         <div class="modal-entries" id="modalEntries"></div>

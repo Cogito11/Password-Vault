@@ -164,3 +164,12 @@ test('if the starter book cannot be written, the folder is still created', (t) =
   assert.equal(result.existed, false);
   assert.ok(fs.statSync(result.path).isDirectory());
 });
+
+test('the renderer and the main process agree on the default collection name', () => {
+  const vm = require('node:vm');
+  const sandbox = { console };
+  vm.createContext(sandbox);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'PasswordVault/javascript/core/utils.js'), 'utf8'), sandbox);
+  assert.equal(sandbox.DEFAULT_COLLECTION_FILE, STARTER_COLLECTION_FILE);
+  assert.equal(STARTER_COLLECTION_FILE, 'My Passwords.txt');
+});

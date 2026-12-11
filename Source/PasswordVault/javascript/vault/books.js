@@ -62,6 +62,25 @@ function showLockedBook(bookName) {
 	if (isMultiBookMode) saveLastBook(_electronVaultPath, bookName);
 }
 
+// After a book is created from the New Book dialog: make it the open book, unlocked if it is
+// encrypted (the password was just typed, so there is no prompt), on its first collection.
+// The person made it to put passwords in it, so they land ready to add one.
+async function openNewBook(bookName, collectionFile, password) {
+	var info = bookHandles[bookName];
+	if (!info) return;
+
+	var btn = findByData(booksList, 'book', bookName);
+
+	if (info.isEncrypted && !info.isUnlocked) {
+		await unlockBookWithPassword(bookName, password, { quiet: true });
+	} else {
+		await selectBook(bookName, btn);
+	}
+
+	var collBtn = findByData(collList, 'file', collectionFile);
+	if (collBtn) openCollection(collectionFile, collBtn);
+}
+
 // Open the book that was open when the app was last used (see saveLastBook in db.js).
 // A plain book opens straight away. An encrypted one is selected but stays locked, with
 // its Unlock button ready, so the app never opens on a password prompt.

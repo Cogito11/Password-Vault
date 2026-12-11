@@ -197,7 +197,7 @@ saveBookBtn.addEventListener('click', async function () {
 		window.vault.mkdir(bookDirPath); // not recursive: fails if the folder exists
 		createdDir = true;
 
-		var defaultCollFilename = 'Password_Collection.txt';
+		var defaultCollFilename = DEFAULT_COLLECTION_FILE;
 		var defaultCollEntries = [];
 
 		if (encryptToggle.checked) 
@@ -215,7 +215,24 @@ saveBookBtn.addEventListener('click', async function () {
 			showToast('"' + name + '" created');
 		}
 
+		// A book made in the vault folder becomes the open one (see openNewBook); one made
+		// somewhere else isn't part of this vault, so there is nothing to open
+		var opensHere = isMultiBookMode && chosenParentPath === _electronVaultPath;
+
 		if (isMultiBookMode) await rescanVaultFolder();
+
+		if (opensHere) {
+			try {
+				await openNewBook(name, defaultCollFilename, encryptToggle.checked ? bookPw.value : null);
+			} catch (openErr) {
+				// The book exists, it just couldn't be opened right now: not a failure to create it
+				showToast('\u201c' + name + '\u201d was created, but could not be opened');
+			}
+		}
+
+		// Don't keep the password in the form
+		bookPw.value = '';
+		bookPwConfirm.value = '';
 
 		bookModalOverlay.classList.remove('open');
 		saveBookBtn.textContent = 'Create Book';

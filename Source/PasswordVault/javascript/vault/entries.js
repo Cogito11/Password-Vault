@@ -11,22 +11,24 @@
 // 5. Close modal + show feedback
 async function saveNewEntries() {
 
+	// The collection picked in the dropdown (the open collection unless it was changed)
+	var target = entryTargetSelect.value;
+
 	// Guard clause: do nothing if
 	// - no entries staged
-	// - no active file selected
-	// - or viewing "__all__" (not a real file)
-	if (!modalEntryList.length || !activeFile || activeFile === '__all__') return;
+	// - or the chosen collection doesn't exist (anymore)
+	if (!modalEntryList.length || !target || !collections[target]) return;
+
+	// Current entries for this collection file (kept so a failed save can be undone)
+	var existing = collections[target];
 
 	try {
-		// Get current entries for this collection file
-		var existing = collections[activeFile] || [];
-
 		// Merge existing + new entries
 		// This does NOT merge duplicates, duplicates are allowed
 		var combined = existing.concat(modalEntryList);
 
 		// Update in-memory state
-		collections[activeFile] = combined;
+		collections[target] = combined;
 		
 		// If in multi-book mode, sync this collection back into the active book
 		if (isMultiBookMode && activeBookName) {
@@ -39,13 +41,13 @@ async function saveNewEntries() {
 			await reEncryptVault();
 		} else {
 			// Write updated plain-text file
-			await bookWriteFile(activeFile, buildFileText(combined));
+			await bookWriteFile(target, buildFileText(combined));
 		}
 
 		// UI Updates
 
-		// Update sidebar count for this specific collection
-		var sideBtn = findByData(collList, 'file', activeFile);
+		// Update sidebar count for the collection that got the passwords
+		var sideBtn = findByData(collList, 'file', target);
 		
 		if (sideBtn) {
 			sideBtn.querySelector('.coll-n').textContent = combined.length + ' password' + (combined.length !== 1 ? 's' : '');
@@ -63,22 +65,25 @@ async function saveNewEntries() {
 		// Close the modal after saving
 		closeModal();
 
-		// Show success feedback
-		showToast(modalEntryList.length + ' password' + (modalEntryList.length === 1 ? '' : 's') + ' added');
+		// Remember where from All Passwords, so the next add starts there
+		lastEntryTarget[entryTargetKey()] = target;
+
+		// Show success feedback, naming the collection when it isn't the one being looked at
+		var added = modalEntryList.length;
+		var where = target === activeFile ? '' : ' to \u201c' + target.replace(/\.txt$/i, '') + '\u201d';
+		showToast(added + ' password' + (added === 1 ? '' : 's') + ' added' + where);
 
 		// Nothing needs the staged entries any more, don't keep their values around
 		modalEntryList = [];
-		
-		// Update main panel entry count
-		panelCount.textContent = combined.length + ' password' + (combined.length === 1 ? '' : 's');
-		
-		// Re-render visible entries in UI
-		renderPasswords();
+
+		// Re-render what is on screen (All Passwords, or the collection that was added to).
+		// Adding to a different collection than the open one changes nothing visible.
+		if (activeFile === '__all__' || activeFile === target) refreshActiveView();
 
 	} catch (err) {
 
 		// The save failed: restore the previous list so memory matches what's on disk
-		collections[activeFile] = existing;
+		collections[target] = existing;
 		if (isMultiBookMode && activeBookName) bookHandles[activeBookName].collections = collections;
 
 		// Show error message inside modal
