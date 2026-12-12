@@ -160,6 +160,7 @@ var disconnectVaultFolder = guardedFolderAction(async function () {
 var vaultFolderCard = document.getElementById('vaultFolderCard');
 var vaultFolderPathEl = document.getElementById('vaultFolderPath');
 var vaultFolderStatusEl = document.getElementById('vaultFolderStatus');
+var vaultFolderOpenBtn = document.getElementById('vaultFolderOpen');
 var vaultFolderChangeBtn = document.getElementById('vaultFolderChange');
 var vaultFolderCreateBtn = document.getElementById('vaultFolderCreate');
 var vaultFolderDisconnectBtn = document.getElementById('vaultFolderDisconnect');
@@ -181,8 +182,19 @@ async function refreshVaultFolderSettings() {
 		state === 'missing' ? 'Can\u2019t be found or read. It may have been moved, renamed or deleted.' :
 		'Choose or create a folder to start saving passwords.';
 
+	vaultFolderOpenBtn.hidden = !stored;
 	vaultFolderDisconnectBtn.hidden = !stored;
 }
+
+// Show the vault folder in the file manager (the main process opens the saved folder itself)
+vaultFolderOpenBtn.addEventListener('click', async function () {
+	try {
+		var result = await window.electronAPI.openVaultFolder();
+		if (result && result.error) showToast('Could not open the vault folder: ' + result.error);
+	} catch (err) {
+		showToast('Could not open the vault folder: ' + ((err && err.message) || 'unknown error'));
+	}
+});
 
 vaultFolderChangeBtn.addEventListener('click', chooseExistingVaultFolder);
 vaultFolderCreateBtn.addEventListener('click', createVaultFolderAtChosenLocation);

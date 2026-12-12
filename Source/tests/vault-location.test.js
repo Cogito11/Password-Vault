@@ -173,3 +173,35 @@ test('the renderer and the main process agree on the default collection name', (
   assert.equal(sandbox.DEFAULT_COLLECTION_FILE, STARTER_COLLECTION_FILE);
   assert.equal(STARTER_COLLECTION_FILE, 'My Passwords.txt');
 });
+
+function withShell(t, openPath) {
+  const { root } = setup(t);
+  const calls = [];
+  const shell = { openPath: async (p) => { calls.push(p); return openPath ? openPath(p) : ''; } };
+  return { root, calls, location: createVaultLocation({ app: { getPath: () => root }, fs, shell }) };
+}
+
+test('opening the vault folder hands it to the file manager', async (t) => {
+  const { root, calls, location } = withShell(t);
+  assert.deepEqual(await location.openFolder(root), {});
+  assert.deepEqual(calls, [root]);
+});
+
+test('opening refuses anything that is not an existing folder, without calling the file manager', async (t) => {
+  const { root, calls, location } = withShell(t);
+  touch(root, 'plain.txt');
+
+  assert.match((await location.openFolder(undefined)).error, /No vault folder/);
+  assert.match((await location.openFolder('')).error, /No vault folder/);
+  assert.match((await location.openFolder(path.join(root, 'gone'))).error, /can.t be found/);
+  assert.match((await location.openFolder(path.join(root, 'plain.txt'))).error, /not a folder/);
+  assert.deepEqual(calls, []);
+});
+
+test('a failure from the file manager comes back as a readable error', async (t) => {
+  const { root, location } = withShell(t, () => 'No application is registered to open this folder');
+  assert.deepEqual(await location.openFolder(root), { error: 'No application is registered to open this folder' });
+
+  const throwing = withShell(t, () => { throw new Error('boom'); });
+  assert.deepEqual(await throwing.location.openFolder(throwing.root), { error: 'boom' });
+});

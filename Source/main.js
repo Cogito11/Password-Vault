@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, dialog, session, clipboard, powerMonitor, Tray, Menu, screen } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, session, clipboard, powerMonitor, Tray, Menu, screen, shell } = require('electron');
 const { execFile } = require('child_process');
 const fs   = require('fs');
 const path = require('path');
@@ -225,7 +225,7 @@ app.whenReady().then(() => {
   // Creating the vault folder. None of these remember it as THE vault folder: the page
   // does that (set-default-path) once it has checked it can use the folder, so
   // cancelling part way never leaves the config pointing somewhere new.
-  const vaultLocation = createVaultLocation({ app, fs });
+  const vaultLocation = createVaultLocation({ app, fs, shell });
 
   // Turns a thrown error into { error } so the page gets a readable message
   const attempt = (fn) => {
@@ -237,6 +237,10 @@ app.whenReady().then(() => {
   ipcMain.handle('create-default-vault', () => attempt(() => vaultLocation.createAutomatically()));
   ipcMain.handle('create-vault-folder-in', (event, parentDir) => attempt(() => vaultLocation.createIn(parentDir)));
   ipcMain.handle('describe-folder', (event, dir) => vaultLocation.describe(dir));
+
+  // Show the vault folder in the system file manager. Always the folder saved in the config,
+  // never a path from the page, so this can only ever open the vault folder.
+  ipcMain.handle('open-vault-folder', () => vaultLocation.openFolder(getConfig().defaultVaultPath));
 
   ipcMain.handle('open-folder', async () => {
     const result = await dialog.showOpenDialog({ properties: ['openDirectory'] });

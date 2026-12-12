@@ -20,7 +20,7 @@ function isIgnoredFolder(name) {
   return name.startsWith('.') || name === '$RECYCLE.BIN' || name === 'System Volume Information' || name === 'node_modules';
 }
 
-function createVaultLocation({ app, fs }) {
+function createVaultLocation({ app, fs, shell }) {
   // Where "create automatically" puts the vault folder: Documents/Password Vault
   function autoPath() {
     return path.join(app.getPath('documents'), VAULT_FOLDER_NAME);
@@ -124,7 +124,26 @@ function createVaultLocation({ app, fs }) {
     return { state: onlyEmptyFolders ? 'vault' : 'unrecognised', itemCount: visible.length };
   }
 
-  return { autoPath, createIn, createAutomatically, describe, seedStarterBook };
+  // Show a folder in the system file manager (Explorer, Finder, ...). Resolves to {} when it
+  // opened, or { error } with something readable. shell.openPath resolves to '' on success
+  // and to an error message otherwise.
+  async function openFolder(dir) {
+    if (typeof dir !== 'string' || !dir) return { error: 'No vault folder is set.' };
+
+    let stat;
+    try { stat = fs.statSync(dir); }
+    catch (e) { return { error: 'The vault folder can\u2019t be found. It may have been moved or deleted.' }; }
+    if (!stat.isDirectory()) return { error: 'The vault folder is not a folder.' };
+
+    try {
+      const failure = await shell.openPath(dir);
+      return failure ? { error: failure } : {};
+    } catch (e) {
+      return { error: (e && e.message) || 'The folder could not be opened.' };
+    }
+  }
+
+  return { autoPath, createIn, createAutomatically, describe, seedStarterBook, openFolder };
 }
 
 module.exports = { VAULT_FOLDER_NAME, STARTER_BOOK_NAME, STARTER_COLLECTION_FILE, isIgnoredFolder, createVaultLocation };

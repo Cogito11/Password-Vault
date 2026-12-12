@@ -16,6 +16,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   createDefaultVault: () => ipcRenderer.invoke('create-default-vault'),
   /** Create a "Password Vault" folder inside parentDir. Resolves to { path, existed } or { error } */
   createVaultFolderIn: (parentDir) => ipcRenderer.invoke('create-vault-folder-in', String(parentDir || '')),
+  /** Show the vault folder in the system file manager. Resolves to {} or { error } */
+  openVaultFolder: () => ipcRenderer.invoke('open-vault-folder'),
   /** What a folder looks like: { state: 'empty' | 'vault' | 'unrecognised' } or null if unreadable */
   describeFolder: (dir) => ipcRenderer.invoke('describe-folder', String(dir || '')),
   getDefaultPath: () => ipcRenderer.invoke('get-default-path'),

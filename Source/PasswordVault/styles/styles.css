@@ -1181,9 +1181,9 @@ body.resizing-attr-col {
 .toggle-switch { position: relative; width: 40px; height: 22px; flex-shrink: 0; cursor: pointer; }
 .toggle-switch input { opacity: 0; width: 0; height: 0; position: absolute; }
 .toggle-track { position: absolute; inset: 0; background: var(--surface); border: 1px solid var(--border-hover); border-radius: 11px; transition: all 0.2s; }
-.toggle-thumb { position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; background: var(--text-dim); border-radius: 50%; transition: all 0.2s; }
+.toggle-thumb { position: absolute; top: 4px; left: 4px; width: 14px; height: 14px; background: var(--text-dim); border-radius: 50%; transition: all 0.2s; }
 .toggle-switch input:checked + .toggle-track { background: var(--amber-dim); border-color: var(--amber); }
-.toggle-switch input:checked ~ .toggle-thumb { left: 21px; background: var(--amber); }
+.toggle-switch input:checked ~ .toggle-thumb { left: 22px; background: var(--amber); }
 
 .encrypt-fields { display: none; flex-direction: column; gap: 10px; }
 .encrypt-fields.show { display: flex; }
@@ -1287,6 +1287,26 @@ body.resizing-attr-col {
   width: 100%;
   user-select: auto !important; 
   pointer-events: auto !important;
+}
+/* Dropdowns: the browser's own arrow sits hard against the right edge, so draw a chevron
+   with room around it. Two diagonal strokes made from gradients, so it follows the theme. */
+select.modal-input {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 36px;
+  cursor: pointer;
+  background-repeat: no-repeat;
+  background-size: 6px 6px, 6px 6px;
+  background-position: calc(100% - 19px) 50%, calc(100% - 13px) 50%;
+  background-image:
+    linear-gradient(to top right, transparent calc(50% - 0.8px), var(--text-muted) calc(50% - 0.8px), var(--text-muted) calc(50% + 0.8px), transparent calc(50% + 0.8px)),
+    linear-gradient(to top left, transparent calc(50% - 0.8px), var(--text-muted) calc(50% - 0.8px), var(--text-muted) calc(50% + 0.8px), transparent calc(50% + 0.8px));
+}
+select.modal-input:hover,
+select.modal-input:focus {
+  background-image:
+    linear-gradient(to top right, transparent calc(50% - 0.8px), var(--amber) calc(50% - 0.8px), var(--amber) calc(50% + 0.8px), transparent calc(50% + 0.8px)),
+    linear-gradient(to top left, transparent calc(50% - 0.8px), var(--amber) calc(50% - 0.8px), var(--amber) calc(50% + 0.8px), transparent calc(50% + 0.8px));
 }
 .modal-input:focus { border-color: var(--accent-strong); }
 .modal-input::placeholder { color: var(--text-dim); }
