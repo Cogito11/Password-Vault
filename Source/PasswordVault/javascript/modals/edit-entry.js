@@ -50,7 +50,7 @@ function openEditModal(idx, collName) {
   editEntryName.value = entry.name;
   editAttrRows.innerHTML = '';
 
-  entry.attrs.forEach(function (a) { addEditAttrRow(a.key, a.val); });
+  entry.attrs.forEach(function (a) { addEditAttrRow(a.key, a.val, a.secret); });
 
   editModalInfo.textContent = '';
   editModalOverlay.classList.add('open');
@@ -58,7 +58,7 @@ function openEditModal(idx, collName) {
   setTimeout(function () { window.focus(); editEntryName.focus(); }, 100);
 }
 
-function addEditAttrRow(key, val) {
+function addEditAttrRow(key, val, secret) {
   // Wrapper groups the row itself with its (initially hidden) generator panel,
   // so removing one attribute removes both together.
   var wrap = document.createElement('div');
@@ -71,7 +71,7 @@ function addEditAttrRow(key, val) {
     '<button type="button" class="attr-row-grip" title="Drag to reorder" aria-label="Reorder attribute">' +
       '<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>' +
     '</button>' +
-    '<input class="modal-input attr-key" type="text" placeholder="Key (e.g. Email)" value="' + esc(key) + '">' +
+    genAttrKeyHTML(key) +
     genAttrValHTML(val) +
     '<button class="attr-row-del" title="Remove">' +
       '<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg>' +
@@ -83,6 +83,7 @@ function addEditAttrRow(key, val) {
   row.querySelector('.attr-row-del').addEventListener('click', function () { editAttrRows.removeChild(wrap); });
 
   wireAttrGenerator(wrap);
+  wireAttrSecret(wrap, secret);
 
   editAttrRows.appendChild(wrap);
 }
@@ -237,9 +238,8 @@ saveEditBtn.addEventListener('click', async function () {
 
   var attrs = [];
   editAttrRows.querySelectorAll('.attr-row').forEach(function (row) {
-    var k = row.querySelector('.attr-key').value.trim();
-    var v = row.querySelector('.attr-val').value; // exactly as typed: a password may start or end with a space
-    if (k) attrs.push({ key: k, val: v });
+    var attr = readAttrRow(row);
+    if (attr.key) attrs.push(attr);
   });
 
   // Remember the current entry so it can be put back if saving fails

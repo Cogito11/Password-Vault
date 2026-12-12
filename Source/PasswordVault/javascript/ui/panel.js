@@ -52,20 +52,12 @@ function wirePwToggle(input) {
 		btn.style.background = 'transparent';
 	});
 
-	var eyeSvg =
-		'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:15px;height:15px;">' +
-		'<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8Z"/><circle cx="12" cy="12" r="3"/></svg>';
-
-	var eyeOffSvg =
-		'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:15px;height:15px;">' +
-		'<path d="M17.94 17.94A10.94 10.94 0 0 1 12 20c-7 0-11-8-11-8a20.3 20.3 0 0 1 4.22-5.94M9.9 4.24A10.94 10.94 0 0 1 12 4c7 0 11 8 11 8a20.3 20.3 0 0 1-2.16 3.19M14.12 14.12a3 3 0 1 1-4.24-4.24"/><path d="M1 1l22 22"/></svg>';
-
-	btn.innerHTML = eyeSvg;
+	btn.innerHTML = EYE_ICON;
 
 	btn.addEventListener('click', function () {
 		var showing = input.type === 'text';
 		input.type = showing ? 'password' : 'text';
-		btn.innerHTML = showing ? eyeSvg : eyeOffSvg;
+		btn.innerHTML = showing ? EYE_ICON : EYE_OFF_ICON;
 		btn.title = showing ? 'Show password' : 'Hide password';
 		btn.setAttribute('aria-label', btn.title);
 	});
@@ -233,6 +225,10 @@ function renderPasswords(overrideEntries) {
 		entries = [];
 	}
 
+	// Order them as chosen in the sort dropdown. This is a copy holding the same entry
+	// objects, so Edit / Delete still find each one at its real position.
+	entries = sortEntries(entries, getAppSettings().passwordSort);
+
 	// Remember what's on screen so COPY / SHOW can look their values up
 	renderedEntries = entries;
 
@@ -262,8 +258,8 @@ function renderPasswords(overrideEntries) {
 		var attrsHtml = entry.attrs.map(function (attr, ai) {
 			var uid = 'f' + idx + '_' + ai;
 
-			// Detect sesitive fields (passwords, tokens...)
-			var isSecret = isSecretKey(attr.key);
+			// Hidden by choice, or a sensitive-sounding name (passwords, tokens...)
+			var isSecret = isSecretAttr(attr);
 			
 			var safeVal = esc(attr.val);
 

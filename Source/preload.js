@@ -40,6 +40,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
   copyText: (text) => { clipboard.writeText(String(text)); },
 
   // Security
+  /** Ask where to save a book's recovery file. Resolves to { path }, { canceled } or { error } */
+  chooseRecoveryPath: (bookName, bookFolder) => ipcRenderer.invoke('choose-recovery-path', String(bookName), String(bookFolder)),
+
   /** Ask the main process to empty the clipboard after `seconds`, if it still holds `text` */
   scheduleClipboardClear: (text, seconds) => ipcRenderer.invoke('schedule-clipboard-clear', String(text), Number(seconds)),
 

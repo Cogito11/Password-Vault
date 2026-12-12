@@ -5,6 +5,42 @@
 // ═══════════════════════════════ */
 
 
+// Encrypted and not unlocked. A locked book can't be renamed, deleted or changed.
+function isBookLocked(info) {
+	return !!info && info.isEncrypted && !info.isUnlocked;
+}
+
+// Throws for a locked book. Call it in anything that changes a book: the book can be locked
+// (by auto-lock, say) while a dialog that was opened on it is still waiting.
+function requireUnlocked(info, action) {
+	if (isBookLocked(info)) throw new Error('Unlock this book before ' + action + '.');
+}
+
+// Keeps what an open encrypted book needs in order to be saved again (see packVault).
+// Pass null to wipe it.
+function setBookKey(info, opened) {
+	info.key = opened ? opened.key : null;
+	info.salt = opened ? opened.salt : null;
+	info.header = opened ? opened.header : null;
+}
+
+// A change can wait its turn behind another one, so it checks the book is still the kind
+// it was asked for.
+function requireEncrypted(info, action) {
+	requireUnlocked(info, action);
+	if (!info.isEncrypted) throw new Error('This book is no longer encrypted.');
+}
+
+// The old backup opens with the old password or recovery file. Failing to delete it must
+// not look like the change itself failed, so it is reported on its own.
+function dropOldBackup(bookName) {
+	try {
+		namedBookRemoveBackup(bookName);
+	} catch (_) {
+		showConfirm('Old Backup Not Deleted', 'vault.enc.bak in "' + bookName + '" could not be deleted. It still opens the way the book did before, so delete it yourself.', 'OK', { hideCancel: true });
+	}
+}
+
 // Handle a click on a book in the book picker
 // Opens plain books straight away. An encrypted book is selected (shown locked, with an
 // Unlock button) and the password prompt opens, unless options.prompt is false.
@@ -160,11 +196,16 @@ function relockBook(bookName, options) {
 	if (!info || !info.isEncrypted) return;
 
 	// Clear sensitive data
-	info.key = null;
-	info.salt = null;
+	setBookKey(info, null);
 	info.collections = {};
 	info.isUnlocked = false;
 	notifyVaultCleared();
+
+	// An Edit dialog opened on this book offers things a locked book doesn't allow
+	if (editingBookName === bookName) {
+		editBookOverlay.classList.remove('open');
+		editBookBody.innerHTML = '';
+	}
 
 	// Update UI button (add lock icon if missing)
 	var btn = findByData(booksList, 'book', bookName);
@@ -192,6 +233,7 @@ function relockBook(bookName, options) {
 
 // Permanently delete a book and the files this app created in it.
 // Resolves to true if the book was deleted. Called from the Edit Book modal.
+// A locked book is never deleted.
 //
 // A "book" is just a folder, and the folder may hold things that aren't ours.
 // So this never deletes recursively: if anything other than vault files is in
@@ -200,6 +242,13 @@ function relockBook(bookName, options) {
 async function deleteBook(bookName) {
 	var info = bookHandles[bookName];
 	if (!info) return false;
+
+	var refuseLocked = function () {
+		showToast('Unlock "' + bookName + '" before deleting it.');
+		return false;
+	};
+
+	if (isBookLocked(info)) return refuseLocked();
 
 	var contents;
 	try {
@@ -222,16 +271,16 @@ async function deleteBook(bookName) {
 
 	var collCount = Object.keys(info.collections || {}).length;
 
-	// Build confirmation message based on state
-	var msg = 'Delete book "' + bookName + '"';
-	if (info.isEncrypted && !info.isUnlocked) {
-		msg += '?\n\nThis book is locked. All its data will be permanently deleted.';
-	} else {
-		msg += ' (' + collCount + ' collection' + (collCount !== 1 ? 's' : '') + ')?\n\nThis cannot be undone.';
-	}
+	var msg = 'Delete book "' + bookName + '" (' + collCount + ' collection' + (collCount !== 1 ? 's' : '') + ')?\n\nThis cannot be undone.';
 
 	var confirmed = await showConfirm('Delete Book', msg);
 	if (!confirmed) return false;
+
+	// Let a change that is still being saved finish first
+	if (info.pending) await info.pending;
+
+	// It may have been locked while the confirmation was waiting
+	if (isBookLocked(info)) return refuseLocked();
 
 	try {
 		// Remove our own files, then the folder itself (fails safely if it isn't empty)
@@ -292,8 +341,13 @@ async function deleteBook(bookName) {
 }
 
 // Rename a book folder and update all references
-async function doRenameBook(oldName, newName) {
+function doRenameBook(oldName, newName) {
+	return inBookQueue(bookHandles[oldName], function () { return renameBook(oldName, newName); });
+}
+
+async function renameBook(oldName, newName) {
 	var info = bookHandles[oldName];
+	requireUnlocked(info, 'renaming it');
 
 	// Direct filesystem rename
 	var basePath = isMultiBookMode
@@ -347,35 +401,130 @@ async function doRenameBook(oldName, newName) {
 	editingBookName = newName;
 }
 
-// Change password for an encrypted book
-async function doChangeBookPassword(bookName, newPassword) {
+// Change password for an encrypted book. A recovery file, if there is one, keeps working.
+function doChangeBookPassword(bookName, newPassword) {
+	return inBookQueue(bookHandles[bookName], function () { return changeBookPassword(bookName, newPassword); });
+}
+
+async function changeBookPassword(bookName, newPassword) {
 	var info  = bookHandles[bookName];
+	requireEncrypted(info, 'changing its password');
 
 	if (!isMultiBookMode) 
 	{
         info.collections = collections;
     }
 
+	// A copy, so that an entry saved meanwhile can't upset the check below. That save
+	// runs after this one, so it isn't lost.
+	var coll = JSON.parse(JSON.stringify(info.collections));
+	var publicKey = info.header ? readVaultHeader(info.header).publicKey : null;
+
 	// Repack encrypted data with new password
-	var bytes = await packEncrypted({ collections: info.collections }, newPassword);
-	var salt = bytes.slice(0, 16);
-	var newKey = await deriveKey(newPassword, salt);
+	var packed = await packVault({ collections: coll }, newPassword, publicKey);
+
+	// It may have been locked while that was being worked out
+	requireUnlocked(info, 'changing its password');
 
 	// No .bak is made here (that copy would still open with the old password)
-	await namedBookWriteBin(bookName, 'vault.enc', bytes);
-	await verifyEncryptedBook(bookName, newKey, info.collections);
+	await namedBookWriteBin(bookName, 'vault.enc', packed.bytes);
+
+	// From here the file takes the new password, whatever else goes wrong, so later saves
+	// must use the new key. (Never hand one back to a book that has been locked.)
+	if (!isBookLocked(info)) setBookKey(info, packed);
+
+	await verifyEncryptedBook(bookName, packed.key, coll);
 
 	// Any earlier backup is protected by the OLD password, so it has to go
-	namedBookRemoveBackup(bookName);
+	dropOldBackup(bookName);
+}
 
-	// Store the new key and salt
-	info.key = newKey;
-	info.salt = salt;
+// Is this the password of an encrypted book? Reads vault.enc, so it works however the
+// book was unlocked.
+async function isBookPassword(bookName, password) {
+	// Read outside the try: failing to read must not look like a wrong password
+	var bytes = namedBookReadBin(bookName, 'vault.enc');
+
+	try {
+		await openVault(bytes, password);
+		return true;
+	} catch (err) {
+		if (err.stage === 'check' || err.stage === 'damaged') throw new Error('vault.enc looks damaged.');
+		return false;
+	}
+}
+
+// Give an unlocked encrypted book a recovery key, replacing any it has, and write the
+// recovery file to savePath. The password is asked for so that a typo can't become the
+// new password. Nothing changes unless both files can be written.
+// Resolves to where the file ended up (see stageRecoveryFile).
+function doSetRecoveryKey(bookName, password, savePath) {
+	return inBookQueue(bookHandles[bookName], function () { return setRecoveryKey(bookName, password, savePath); });
+}
+
+async function setRecoveryKey(bookName, password, savePath) {
+	var info = bookHandles[bookName];
+	var action = 'changing its recovery key';
+	requireEncrypted(info, action);
+
+	if (!(await isBookPassword(bookName, password))) throw new Error('That isn\u2019t this book\u2019s password.');
+	requireUnlocked(info, action);
+	var recovery = await createRecoveryKey(bookName);
+	requireUnlocked(info, action);
+	if (!isMultiBookMode) info.collections = collections;
+
+	var packed = await packVault({ collections: info.collections }, password, recovery.publicKey);
+
+	// Prove the file opens the new vault before either is written
+	await openVaultWithRecovery(packed.bytes, recovery.fileText);
+	requireUnlocked(info, action);
+
+	var staged = stageRecoveryFile(savePath, recovery.fileText);
+	try {
+		namedBookWriteBin(bookName, 'vault.enc', packed.bytes);
+	} catch (err) {
+		staged.undo();
+		throw err;
+	}
+
+	setBookKey(info, packed);
+	var savedAt = staged.finish();
+
+	// The backup still opens with any earlier recovery file
+	dropOldBackup(bookName);
+	return savedAt;
+}
+
+// Take the recovery key away: the book goes back to opening with its password only
+function doRemoveRecoveryKey(bookName, password) {
+	return inBookQueue(bookHandles[bookName], function () { return removeRecoveryKey(bookName, password); });
+}
+
+async function removeRecoveryKey(bookName, password) {
+	var info = bookHandles[bookName];
+	var action = 'removing its recovery key';
+	requireEncrypted(info, action);
+
+	if (!(await isBookPassword(bookName, password))) throw new Error('That isn\u2019t this book\u2019s password.');
+	requireUnlocked(info, action);
+	if (!isMultiBookMode) info.collections = collections;
+
+	var packed = await packVault({ collections: info.collections }, password, null);
+	requireUnlocked(info, action);
+
+	namedBookWriteBin(bookName, 'vault.enc', packed.bytes);
+	setBookKey(info, packed);
+	dropOldBackup(bookName);
 }
 
 // Encrypt a plain book into vault.enc
-async function doEncryptBook(bookName, password) {
+function doEncryptBook(bookName, password) {
+	return inBookQueue(bookHandles[bookName], function () { return encryptBook(bookName, password); });
+}
+
+async function encryptBook(bookName, password) {
 	var info = bookHandles[bookName];
+	if (info.isEncrypted) throw new Error('This book is already encrypted.');
 
 	if (!isMultiBookMode) {
         info.collections = collections;
@@ -385,10 +534,9 @@ async function doEncryptBook(bookName, password) {
 	if (!info.isUnlocked) await loadPlainBook(bookName);
 
 	// Encrypt collections
-	var bytes = await packEncrypted({ collections: info.collections }, password);
-	var salt = bytes.slice(0, 16);
-	var newKey = await deriveKey(password, salt);
-	await namedBookWriteBin(bookName, 'vault.enc', bytes);
+	var packed = await packVault({ collections: info.collections }, password, null);
+	var newKey = packed.key;
+	await namedBookWriteBin(bookName, 'vault.enc', packed.bytes);
 
 	// Prove the encrypted copy opens and matches BEFORE the plaintext originals
 	// are touched. If it doesn't, remove the bad file and leave everything as it was.
@@ -408,8 +556,7 @@ async function doEncryptBook(bookName, password) {
 	}
 
 	// Update State
-	info.key = newKey;
-	info.salt = salt;
+	setBookKey(info, packed);
 	info.isEncrypted = true;
 	info.isUnlocked = true;
 
@@ -435,25 +582,33 @@ async function doEncryptBook(bookName, password) {
 }
 
 // Decrypt a book back to plaintext files
-async function doDecryptBook() {
-	var info = bookHandles[editingBookName];
+function doDecryptBook() {
+	var bookName = editingBookName;
+	return inBookQueue(bookHandles[bookName], function () { return decryptBook(bookName); });
+}
+
+async function decryptBook(bookName) {
+	var info = bookHandles[bookName];
+
+	// Locking empties info.collections, so carrying on would write no .txt files and then
+	// delete vault.enc: the whole book would be lost
+	requireEncrypted(info, 'removing encryption');
 
 	// Write each collection back to .txt. files
 	for (var filename in info.collections) {
-		await namedBookWriteFile(editingBookName, filename, buildFileText(info.collections[filename]));
+		await namedBookWriteFile(bookName, filename, buildFileText(info.collections[filename]));
 	}
 
 	// Remove encrypted vault file and its backup (both hold the data under the old password)
-	await namedBookDeleteFile(editingBookName, 'vault.enc');
-	namedBookRemoveBackup(editingBookName);
+	await namedBookDeleteFile(bookName, 'vault.enc');
+	dropOldBackup(bookName);
 
 	// Update State
 	info.isEncrypted = false;
-	info.key = null;
-	info.salt = null;
+	setBookKey(info, null);
 
 	// Update UI
-	var btn = findByData(booksList, 'book', editingBookName);
+	var btn = findByData(booksList, 'book', bookName);
 	if (btn) {
 		var lk = btn.querySelector('.book-lock');
 		if (lk) lk.remove();
@@ -465,7 +620,7 @@ async function doDecryptBook() {
 	}
 
 	// Sync active state
-	if (activeBookName === editingBookName || !isMultiBookMode) 
+	if (activeBookName === bookName || !isMultiBookMode) 
 	{
 		isEncryptedVault = false;
 		vaultKey = null;
@@ -484,8 +639,8 @@ async function doDecryptBook() {
 		buildSidebar(results);
 	}
 
-	showToast('"' + editingBookName + '" decrypted');
+	showToast('"' + bookName + '" decrypted');
 
 	// Close Modal Edit
-	editBookOverlay.classList.remove('open');
+	if (editingBookName === bookName) editBookOverlay.classList.remove('open');
 }

@@ -56,7 +56,7 @@ function quickSearch(books, query, limit) {
 				if (!terms.length) return;
 
 				var haystack = [entry.name, collName].concat(entry.attrs.map(function (a) {
-					return isSecretKey(a.key) ? a.key : a.key + ' ' + a.val;
+					return isSecretAttr(a) ? a.key : a.key + ' ' + a.val;
 				})).join('\n').toLowerCase();
 
 				if (!terms.every(function (t) { return haystack.indexOf(t) !== -1; })) return;
@@ -88,7 +88,7 @@ function quickSearch(books, query, limit) {
 				index: m.index,
 				name: m.name,
 				attrs: m.entry.attrs.map(function (a) {
-					var secret = isSecretKey(a.key);
+					var secret = isSecretAttr(a);
 					return {
 						key: a.key,
 						secret: secret,

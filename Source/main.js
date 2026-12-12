@@ -5,7 +5,7 @@ const path = require('path');
 const { writeFileAtomic } = require('./fs-atomic');
 const { createUpdater, registerUpdaterIpc } = require('./updater');
 const { createTrayController } = require('./tray');
-const { createVaultLocation, isIgnoredFolder } = require('./vault-location');
+const { createVaultLocation, isIgnoredFolder, checkRecoveryPath } = require('./vault-location');
 
 const configPath = path.join(app.getPath('userData'), 'vault-config.json');
 
@@ -245,6 +245,19 @@ app.whenReady().then(() => {
   ipcMain.handle('open-folder', async () => {
     const result = await dialog.showOpenDialog({ properties: ['openDirectory'] });
     return result.canceled ? null : result.filePaths[0];
+  });
+
+  // Where to save a book's recovery file. Only picks the place: the page writes the file.
+  ipcMain.handle('choose-recovery-path', async (event, bookName, bookFolder) => {
+    const result = await dialog.showSaveDialog(BrowserWindow.fromWebContents(event.sender), {
+      title: 'Save recovery file',
+      // Not Documents: the default vault folder is in there, so they'd be copied together
+      defaultPath: path.join(app.getPath('home'), path.basename(String(bookName)) + '.pvrecovery'),
+      filters: [{ name: 'Password Vault recovery file', extensions: ['pvrecovery'] }],
+    });
+    if (result.canceled || !result.filePath) return { canceled: true };
+
+    return checkRecoveryPath(result.filePath, [getConfig().defaultVaultPath, String(bookFolder || '')], { fs });
   });
 
   // Fast launch scan, structure only, no file contents

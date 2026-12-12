@@ -84,6 +84,65 @@ function generatePassword(opts) {
 
 // Markup for the value input, wrapped so a generate icon can sit inside it.
 // Replaces a bare `<input class="modal-input attr-val">`.
+// Icons for the show / hide buttons (also used by wirePwToggle in panel.js)
+var EYE_ICON =
+	'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:15px;height:15px;">' +
+	'<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8Z"/><circle cx="12" cy="12" r="3"/></svg>';
+
+var EYE_OFF_ICON =
+	'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:15px;height:15px;">' +
+	'<path d="M17.94 17.94A10.94 10.94 0 0 1 12 20c-7 0-11-8-11-8a20.3 20.3 0 0 1 4.22-5.94M9.9 4.24A10.94 10.94 0 0 1 12 4c7 0 11 8 11 8a20.3 20.3 0 0 1-2.16 3.19M14.12 14.12a3 3 0 1 1-4.24-4.24"/><path d="M1 1l22 22"/></svg>';
+
+// The name field of an attribute row, with the eye button that hides or shows its value
+function genAttrKeyHTML(key) {
+	return (
+		'<div class="attr-key-wrap">' +
+			'<input class="modal-input attr-key" type="text" placeholder="Key (e.g. Email)" value="' + esc(key) + '">' +
+			'<button type="button" class="attr-secret-btn" aria-label="Hide this value"></button>' +
+		'</div>'
+	);
+}
+
+// `secret` is the attribute's saved choice, or undefined if none was made. Until the eye is
+// clicked the row follows the name as it is typed, and nothing extra is saved.
+function wireAttrSecret(rowWrap, secret) {
+	var row = rowWrap.querySelector('.attr-row');
+	var keyInput = row.querySelector('.attr-key');
+	var valInput = row.querySelector('.attr-val');
+	var btn = row.querySelector('.attr-secret-btn');
+
+	row.dataset.secret = typeof secret === 'boolean' ? String(secret) : '';
+
+	function draw() {
+		var hidden = isSecretAttr(readAttrRow(row));
+
+		// Masked by CSS except while the field has focus, so it can still be checked and edited
+		valInput.classList.toggle('is-masked', hidden);
+
+		btn.innerHTML = hidden ? EYE_OFF_ICON : EYE_ICON;
+		btn.title = hidden ? 'Hidden in the list. Click to show it' : 'Shown in the list. Click to hide it';
+		btn.setAttribute('aria-pressed', hidden ? 'true' : 'false');
+	}
+
+	btn.addEventListener('click', function () {
+		row.dataset.secret = String(!isSecretAttr(readAttrRow(row)));
+		draw();
+	});
+	keyInput.addEventListener('input', draw);
+
+	draw();
+}
+
+// The attribute a row currently describes
+function readAttrRow(row) {
+	var attr = {
+		key: row.querySelector('.attr-key').value.trim(),
+		val: row.querySelector('.attr-val').value // exactly as typed: a password may start or end with a space
+	};
+	if (row.dataset.secret) attr.secret = row.dataset.secret === 'true';
+	return attr;
+}
+
 function genAttrValHTML(val) {
 	// A value with line breaks (a multi-line note, say) needs a textarea: an <input>
 	// would silently strip the line breaks, changing the value when it's saved.

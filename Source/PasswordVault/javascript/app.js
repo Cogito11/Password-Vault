@@ -93,6 +93,13 @@ searchInput.addEventListener('input', function () {
 	searchDebounceTimer = setTimeout(refreshActiveView, SEARCH_DEBOUNCE_MS);
 });
 
+// Sort dropdown: start on the order used last, and redraw (keeping any search) when changed
+sortSelect.value = getAppSettings().passwordSort;
+sortSelect.addEventListener('change', function () {
+	saveAppSettings({ passwordSort: sortSelect.value });
+	refreshActiveView();
+});
+
 // Electron focus recovery
 // After native OS dialogs the renderer loses keyboard focus.
 // Re-acquire it on any mousedown inside a modal overlay.

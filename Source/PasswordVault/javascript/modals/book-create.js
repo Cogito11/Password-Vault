@@ -16,6 +16,7 @@ newBookBtn.addEventListener('click', async function () {
 	encryptFields.classList.toggle('show', defaultSettings.defaultBookEncrypted);
 	bookPw.value = '';
 	bookPwConfirm.value = '';
+	recoveryToggle.checked = false;
 	pwStrBar.style.width   = '0';
 	pwStrLabel.textContent = '';
 	saveBookBtn.disabled = true;
@@ -187,27 +188,58 @@ saveBookBtn.addEventListener('click', async function () {
 
 	var bookDirPath = null;
 	var createdDir = false;
+	var password = encryptToggle.checked ? bookPw.value : null;
+	var parentPath = chosenParentPath;
+	var recovery = null;
+	var recoveryPath = null;
+	var stagedRecovery = null;
 
 	try {
 		// Checked again here (not just while typing) in case the folder appeared since
-		if (bookNameTaken(chosenParentPath, name))
+		if (bookNameTaken(parentPath, name))
 			throw new Error('A book named "' + name + '" already exists in that location.');
 
-		bookDirPath = window.vault.joinPath(chosenParentPath, name);
+		bookDirPath = window.vault.joinPath(parentPath, name);
+
+		// Ask where the recovery file goes before anything is made, so cancelling changes nothing
+		if (password && recoveryToggle.checked) {
+			var choice = await window.electronAPI.chooseRecoveryPath(name, bookDirPath);
+			if (choice.canceled) {
+				saveBookBtn.disabled = false;
+				saveBookBtn.textContent = 'Create Book';
+				return;
+			}
+			if (choice.error) throw new Error(choice.error);
+
+			recoveryPath = choice.path;
+			recovery = await createRecoveryKey(name);
+		}
+
 		window.vault.mkdir(bookDirPath); // not recursive: fails if the folder exists
 		createdDir = true;
 
 		var defaultCollFilename = DEFAULT_COLLECTION_FILE;
 		var defaultCollEntries = [];
 
-		if (encryptToggle.checked) 
+		if (password) 
 		{
 			var initCollections = {};
 			initCollections[defaultCollFilename] = defaultCollEntries;
-			var bytes = await packEncrypted({ collections: initCollections }, bookPw.value);
+			var packed = await packVault({ collections: initCollections }, password, recovery && recovery.publicKey);
 
-			window.vault.writeFileBin(window.vault.joinPath(bookDirPath, 'vault.enc'), bytes, { exclusive: true });
-			showToast('"' + name + '" created \u2014 encrypted');
+			if (recovery) {
+				await openVaultWithRecovery(packed.bytes, recovery.fileText); // prove it opens first
+				stagedRecovery = stageRecoveryFile(recoveryPath, recovery.fileText);
+			}
+
+			window.vault.writeFileBin(window.vault.joinPath(bookDirPath, 'vault.enc'), packed.bytes, { exclusive: true });
+			showToast('"' + name + '" created \u2014 encrypted' + (recovery ? ', recovery file saved' : ''));
+
+			if (stagedRecovery) {
+				var savedAt = stagedRecovery.finish();
+				stagedRecovery = null; // the book exists now, so its file stays
+				reportRecoveryFileName(recoveryPath, savedAt);
+			}
 		} 
 		else 
 		{
@@ -217,13 +249,13 @@ saveBookBtn.addEventListener('click', async function () {
 
 		// A book made in the vault folder becomes the open one (see openNewBook); one made
 		// somewhere else isn't part of this vault, so there is nothing to open
-		var opensHere = isMultiBookMode && chosenParentPath === _electronVaultPath;
+		var opensHere = isMultiBookMode && parentPath === _electronVaultPath;
 
 		if (isMultiBookMode) await rescanVaultFolder();
 
 		if (opensHere) {
 			try {
-				await openNewBook(name, defaultCollFilename, encryptToggle.checked ? bookPw.value : null);
+				await openNewBook(name, defaultCollFilename, password);
 			} catch (openErr) {
 				// The book exists, it just couldn't be opened right now: not a failure to create it
 				showToast('\u201c' + name + '\u201d was created, but could not be opened');
@@ -238,6 +270,8 @@ saveBookBtn.addEventListener('click', async function () {
 		saveBookBtn.textContent = 'Create Book';
 		
 	} catch (e) {
+		if (stagedRecovery) stagedRecovery.undo();
+
 		// Don't leave an empty folder behind if creating the files failed (rmdir only removes empty folders)
 		if (createdDir) { try { window.vault.rmdir(bookDirPath); } catch (_) { /* not empty or already gone */ } }
 

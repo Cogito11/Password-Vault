@@ -11,6 +11,9 @@ var APP_SETTINGS_KEY = 'pwvault_app_settings';
 
 var APP_THEMES = ['classic', 'aurora', 'ember', 'forest', 'midnight', 'manilla'];
 
+// How the password list can be ordered (see sortEntries in utils.js)
+var PASSWORD_SORT_ORDERS = ['az', 'za', 'collection'];
+
 // Allowed ranges for the numeric security settings (also used by the sliders)
 var AUTOLOCK_MIN_MINUTES = 1;
 var AUTOLOCK_MAX_MINUTES = 60;
@@ -25,6 +28,7 @@ var DEFAULT_APP_SETTINGS = {
 	generatorSymbols: true,
 	defaultBookEncrypted: false,
 	theme: 'classic',
+	passwordSort: 'az',
 
 	// Security (all off by default)
 	autoLockEnabled: false,
@@ -61,6 +65,7 @@ function normalizeAppSettings(raw) {
 		generatorSymbols: bool(s.generatorSymbols, d.generatorSymbols),
 		defaultBookEncrypted: bool(s.defaultBookEncrypted, d.defaultBookEncrypted),
 		theme: APP_THEMES.indexOf(theme) !== -1 ? theme : d.theme,
+		passwordSort: PASSWORD_SORT_ORDERS.indexOf(s.passwordSort) !== -1 ? s.passwordSort : d.passwordSort,
 		autoLockEnabled: bool(s.autoLockEnabled, d.autoLockEnabled),
 		autoLockMinutes: int(s.autoLockMinutes, AUTOLOCK_MIN_MINUTES, AUTOLOCK_MAX_MINUTES, d.autoLockMinutes),
 		lockOnSystemLock: bool(s.lockOnSystemLock, d.lockOnSystemLock),

@@ -112,7 +112,7 @@ function addAttrRow(key, val, shouldFocus) {
 	row.className = 'attr-row';
 
 	row.innerHTML =
-		'<input class="modal-input attr-key" type="text" placeholder="Key (e.g. Email)" value="' + esc(key) + '">' +
+		genAttrKeyHTML(key) +
 		genAttrValHTML(val) +
 		'<button class="attr-row-del" title="Remove">' +
 			'<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg>' +
@@ -124,6 +124,7 @@ function addAttrRow(key, val, shouldFocus) {
 	row.querySelector('.attr-row-del').addEventListener('click', function () { attrRows.removeChild(wrap); });
 
 	wireAttrGenerator(wrap);
+	wireAttrSecret(wrap);
 
 	attrRows.appendChild(wrap);
 
@@ -176,9 +177,8 @@ addEntryBtn.addEventListener('click', function () {
 
 	var attrs = [];
 	attrRows.querySelectorAll('.attr-row').forEach(function (row) {
-		var k = row.querySelector('.attr-key').value.trim();
-		var v = row.querySelector('.attr-val').value; // exactly as typed: a password may start or end with a space
-		if (k) attrs.push({ key: k, val: v });
+		var attr = readAttrRow(row);
+		if (attr.key) attrs.push(attr);
 	});
 
 	modalEntryList.push({ name: name, attrs: attrs });
@@ -204,7 +204,7 @@ function renderModalEntries() {
 		var attrsHtml = entry.attrs.map(function (a) {
 			return '<div class="modal-entry-attr">' +
 				'<span class="modal-entry-attr-key">' + esc(a.key) + '</span>' +
-				'<span class="modal-entry-attr-val">' + esc(a.val || '\u2014') + '</span>' +
+				'<span class="modal-entry-attr-val">' + (a.val && isSecretAttr(a) ? '\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022' : esc(a.val || '\u2014')) + '</span>' +
 			'</div>';
 		}).join('');
 

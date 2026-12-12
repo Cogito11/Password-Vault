@@ -123,3 +123,10 @@ test('genRandInt discards values from the partial bucket (no modulo bias)', () =
   assert.equal(gen.genRandInt(3), 7 % 3);
   assert.equal(queue.length, 0);
 });
+
+test('password sort defaults to A-Z and only accepts the known orders', () => {
+  const { normalizeAppSettings } = load('storage/db.js');
+  assert.equal(normalizeAppSettings({}).passwordSort, 'az');
+  for (const order of ['az', 'za', 'collection']) assert.equal(normalizeAppSettings({ passwordSort: order }).passwordSort, order);
+  assert.equal(normalizeAppSettings({ passwordSort: 'random' }).passwordSort, 'az');
+});

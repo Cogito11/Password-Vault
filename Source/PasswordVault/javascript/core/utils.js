@@ -106,6 +106,10 @@ function copyVal(btn) {
 //   }
 // ]
 //
+// An attribute whose visibility was chosen with the eye button also has `secret`
+// (true = hidden, false = shown), written as a "[hidden] " or "[shown] " tag
+// in front of its key.
+//
 // OUTPUT FORMAT:
 //
 // Entry Name (N attributes)
@@ -139,7 +143,9 @@ function buildFileText(entries) {
 		entry.attrs.forEach(function (a) {
 			var valueLines = String(a.val == null ? '' : a.val).split(/\r\n|\r|\n/);
 
-			lines.push('    ' + escapeKey(singleLine(a.key)) + ': ' + valueLines[0]);
+			var tag = typeof a.secret === 'boolean' ? (a.secret ? '[hidden] ' : '[shown] ') : '';
+
+			lines.push('    ' + tag + escapeKey(singleLine(a.key)) + ': ' + valueLines[0]);
 
 			// Any further lines of the value are indented deeper than the key
 			for (var i = 1; i < valueLines.length; i++) lines.push('        ' + valueLines[i]);
@@ -164,8 +170,11 @@ function singleLine(s) {
 
 // In a key, a colon would be mistaken for the key/value separator, so it (and the
 // backslash used to escape it) is escaped
+// A key that itself begins with "[hidden]" or "[shown]" gets a backslash in front, so it
+// isn't read back as a tag
 function escapeKey(key) {
-	return key.replace(/\\/g, '\\\\').replace(/:/g, '\\:');
+	var escaped = key.replace(/\\/g, '\\\\').replace(/:/g, '\\:');
+	return /^\[(hidden|shown)\]/.test(escaped) ? '\\' + escaped : escaped;
 }
 
 
@@ -233,7 +242,26 @@ var DEFAULT_COLLECTION_FILE = 'My Passwords.txt';
 
 
 // ═══════════════════════════════
-// SECRET FIELDS - which attributes are hidden by default
+// SORTING - the order passwords are listed in
+// ═══════════════════════════════
+
+// Returns a new array of the same entry objects in the order asked for: 'az', 'za', or
+// 'collection' (the order they are stored in). The array passed in is never reordered,
+// so sorting only changes what is on screen, not what gets saved.
+// Names compare ignoring case, with numbers in numeric order ("Server 2" before "Server 10").
+function sortEntries(entries, order) {
+	var sorted = entries.slice();
+	if (order !== 'az' && order !== 'za') return sorted;
+
+	var direction = order === 'za' ? -1 : 1;
+	var collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+
+	return sorted.sort(function (a, b) { return direction * collator.compare(a.name, b.name); });
+}
+
+
+// ═══════════════════════════════
+// SECRET FIELDS - which attributes are hidden
 // ═══════════════════════════════
 
 // Whole words that mark a value as sensitive. Matching whole words (not pieces of
@@ -266,6 +294,12 @@ function isSecretKey(key) {
 	return SECRET_PHRASES.test(joined) || joined.indexOf('mot de passe') !== -1;
 }
 
+// Is this attribute's value hidden? The choice made with the eye button wins; without one
+// it is guessed from the name.
+function isSecretAttr(attr) {
+	return typeof attr.secret === 'boolean' ? attr.secret : isSecretKey(attr.key);
+}
+
 // Does an entry match what was typed in the search box? `query` must already be lower-case.
 // Searches the entry name, the field names and the values of fields that are shown. The
 // values of hidden (secret) fields are never searched: otherwise the results would reveal
@@ -275,6 +309,6 @@ function entryMatchesSearch(entry, query) {
 
 	return entry.attrs.some(function (a) {
 		if (String(a.key).toLowerCase().indexOf(query) !== -1) return true;
-		return !isSecretKey(a.key) && String(a.val).toLowerCase().indexOf(query) !== -1;
+		return !isSecretAttr(a) && String(a.val).toLowerCase().indexOf(query) !== -1;
 	});
 }

@@ -98,6 +98,40 @@ function namedBookRemoveBackup(bookName) {
 	if (window.vault.exists(bak)) window.vault.deleteFile(bak);
 }
 
+// Puts a recovery file in place in two steps around writing its book, so that a crash in
+// between never leaves the book without a file that opens it: an existing file is only
+// replaced once the book is written, and until then the new one sits beside it.
+// Returns undo() for when the book can't be written, and finish() for when it has been,
+// which returns where the file ended up.
+function stageRecoveryFile(savePath, text) {
+	var replacing = window.vault.exists(savePath);
+	var staged = savePath;
+
+	if (replacing) {
+		var base = savePath.replace(/\.pvrecovery$/i, '');
+		staged = base + '.new.pvrecovery';
+		for (var n = 2; window.vault.exists(staged); n++) staged = base + '.new-' + n + '.pvrecovery';
+	}
+
+	window.vault.writeFile(staged, text);
+
+	return {
+		undo: function () {
+			try { window.vault.deleteFile(staged); }
+			catch (_) { /* leaving a file that opens nothing is harmless */ }
+		},
+		finish: function () {
+			if (!replacing) return savePath;
+			try {
+				window.vault.rename(staged, savePath);
+				return savePath;
+			} catch (_) {
+				return staged; // it works under this name too
+			}
+		}
+	};
+}
+
 // Folder contents
 // A "book" is just a folder, so deleting one must never touch files the app
 // didn't create. These helpers decide what is the app's and what isn't.
@@ -153,6 +187,8 @@ function namedBookListFiles(bookName) {
 //     single separator space is removed), so passwords with spaces survive.
 //   - A line indented deeper than the attribute above it continues that value.
 //   - In a key, "\:" means a literal colon and "\\" a literal backslash.
+//   - "[hidden] " or "[shown] " before a key is not part of it: it records whether
+//     the value is hidden (the attribute's `secret`). "\[hidden]" is a literal key.
 //   - Only lines made up entirely of dashes / equals signs (a separator) are
 //     skipped, so entry names like "-Backup" or "=Bank" are ordinary names.
 //
@@ -218,7 +254,20 @@ function stripIndent(line, n) {
 
 // Splits "Key: value" (indentation already removed) into { key, val }, or null if
 // the line has no usable key. Colons inside the key are written as "\:".
+// A leading visibility tag becomes `secret` on the result.
 function splitAttribute(body) {
+	var tag = /^\[(hidden|shown)\] +/.exec(body);
+	if (tag) body = body.slice(tag[0].length);
+
+	// An escaped tag is just the start of the key
+	if (/^\\\[(hidden|shown)\]/.test(body)) body = body.slice(1);
+
+	var attr = splitKeyValue(body);
+	if (attr && tag) attr.secret = tag[1] === 'hidden';
+	return attr;
+}
+
+function splitKeyValue(body) {
 	var key = '';
 
 	for (var i = 0; i < body.length; i++) {

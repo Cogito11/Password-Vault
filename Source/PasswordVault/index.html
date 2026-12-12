@@ -152,6 +152,12 @@
           <input id="searchInput" type="text" placeholder="Search…" aria-label="Search passwords">
         </div>
 
+        <select class="modal-input sort-select" id="sortSelect" aria-label="Sort passwords" title="Sort passwords">
+          <option value="az">A-Z</option>
+          <option value="za">Z-A</option>
+          <option value="collection">Collection Order</option>
+        </select>
+
         <div class="pw-toolbar-count" id="panelCount"></div>
 
         <button class="new-entry-btn" id="newEntryBtn">
@@ -644,6 +650,9 @@
       <div id="vaultUnlockError" style="display:none;font-family:var(--mono);font-size:11px;color:#e05555;text-align:center;">
         Incorrect password — please try again.
       </div>
+
+      <button type="button" class="mini-btn" id="vaultRecoveryBtn" style="display:none;align-self:center;">Use recovery file…</button>
+      <input type="file" id="vaultRecoveryFile" accept=".pvrecovery" style="display:none;">
       
     </div>
 
@@ -708,6 +717,18 @@
         <div class="modal-field">
           <div class="modal-label">Confirm Password</div>
           <input class="modal-input" id="bookPwConfirm" type="password" placeholder="Confirm password…" autocomplete="new-password">
+        </div>
+
+        <div class="toggle-row">
+          <div class="toggle-label-group">
+            <div class="toggle-label">Create a recovery file</div>
+            <div class="toggle-sub">A file that opens this book if you forget the password</div>
+          </div>
+          <label class="toggle-switch">
+            <input type="checkbox" id="recoveryToggle" aria-label="Create a recovery file">
+            <div class="toggle-track"></div>
+            <div class="toggle-thumb"></div>
+          </label>
         </div>
 
       </div>

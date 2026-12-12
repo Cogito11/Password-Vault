@@ -916,6 +916,15 @@ body.resizing-sidebar * { cursor: col-resize !important; }
 
 .search-wrap input::placeholder { color: var(--text-dim); }
 
+/* Only as wide as the choice it shows ("A-Z"); the open list is as wide as its longest option */
+.pw-toolbar .sort-select {
+  field-sizing: content;
+  width: auto;
+  height: 32px;
+  flex-shrink: 0;
+  padding: 0 32px 0 10px;
+}
+
 .pw-list {
   flex: 1;
   overflow-y: auto;
@@ -1449,6 +1458,31 @@ body.reordering-attr * { cursor: grabbing !important; }
 
 /* Password generator */
 .attr-row-block { display: flex; flex-direction: column; gap: 6px; }
+
+/* Name field with its show / hide button inside the right edge */
+.attr-row .attr-key-wrap { flex: 1; min-width: 0; position: relative; display: flex; align-items: center; }
+.attr-key-wrap .attr-key { width: 100%; padding-right: 36px; }
+.attr-secret-btn {
+  position: absolute;
+  right: 5px;
+  width: 26px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  color: var(--text-dim);
+  padding: 0;
+  transition: color 0.13s, background 0.13s;
+}
+.attr-secret-btn[aria-pressed="true"] { color: var(--amber); }
+.attr-secret-btn:hover,
+.attr-secret-btn:focus-visible { outline: none; color: var(--amber); background: var(--amber-dim); }
+
+.attr-val.is-masked:not(:focus) { -webkit-text-security: disc; }
 
 .attr-row .attr-val-wrap { flex: 1; position: relative; display: flex; align-items: center; }
 .attr-val-wrap .attr-val { width: 100%; padding-right: 30px; }
@@ -2106,7 +2140,7 @@ body.reordering-attr * { cursor: grabbing !important; }
     width: 100%;
   }
 
-  /* search on its own row, then the count and New Password beneath it */
+  /* search and sort on their own row, then the count and New Password beneath them */
   .pw-toolbar {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
@@ -2116,8 +2150,14 @@ body.reordering-attr * { cursor: grabbing !important; }
   }
 
   .search-wrap {
-    grid-column: 1 / -1;
+    grid-column: 1;
     width: 100%;
+  }
+
+  .pw-toolbar .sort-select {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
   }
 
   .pw-toolbar-count {
@@ -2191,6 +2231,18 @@ body.reordering-attr * { cursor: grabbing !important; }
 }
 
 /* ── Delete section at the bottom of the Edit Book modal ── */
+.recovery-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--divider);
+}
+.recovery-note { font-family: var(--mono); font-size: 11px; line-height: 1.6; color: var(--text-muted); }
+.recovery-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.recovery-status { font-family: var(--mono); font-size: 11px; line-height: 1.6; color: #e05555; }
+.recovery-status:empty { display: none; }
+
 .danger-zone {
   display: flex;
   align-items: center;

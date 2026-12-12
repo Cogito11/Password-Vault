@@ -39,6 +39,7 @@ var panelTitle = document.getElementById('panelTitle');
 var panelCount = document.getElementById('panelCount');
 var pwList = document.getElementById('pwList');
 var searchInput = document.getElementById('searchInput');
+var sortSelect = document.getElementById('sortSelect');
 var newEntryBtn = document.getElementById('newEntryBtn');
 
 // Modal: New Collection / Add Entry
@@ -85,6 +86,8 @@ var vaultUnlockClose = document.getElementById('vaultUnlockClose');
 var vaultUnlockBookName = document.getElementById('vaultUnlockBookName');
 var vaultUnlockPw = document.getElementById('vaultUnlockPw');
 var vaultUnlockBtn = document.getElementById('vaultUnlockBtn');
+var vaultRecoveryBtn = document.getElementById('vaultRecoveryBtn');
+var vaultRecoveryFile = document.getElementById('vaultRecoveryFile');
 var vaultUnlockError = document.getElementById('vaultUnlockError');
 var vaultUnlockInfo = document.getElementById('vaultUnlockInfo');
 
@@ -98,6 +101,7 @@ var encryptToggle = document.getElementById('encryptToggle');
 var encryptFields = document.getElementById('encryptFields');
 var bookPw = document.getElementById('bookPw');
 var bookPwConfirm = document.getElementById('bookPwConfirm');
+var recoveryToggle = document.getElementById('recoveryToggle');
 var pwStrBar = document.getElementById('pwStrBar');
 var pwStrLabel = document.getElementById('pwStrLabel');
 var saveBookBtn = document.getElementById('saveBookBtn');

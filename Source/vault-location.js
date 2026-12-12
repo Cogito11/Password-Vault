@@ -20,6 +20,54 @@ function isIgnoredFolder(name) {
   return name.startsWith('.') || name === '$RECYCLE.BIN' || name === 'System Volume Information' || name === 'node_modules';
 }
 
+// The real location of p, following links as far down as it exists
+function realLocation(fs, p) {
+  let head = path.resolve(p);
+  const tail = [];
+
+  for (;;) {
+    try { return path.join(fs.realpathSync(head), ...tail); }
+    catch (e) {
+      const up = path.dirname(head);
+      if (up === head) return path.resolve(p);
+      tail.unshift(path.basename(head));
+      head = up;
+    }
+  }
+}
+
+// Is `target` the folder itself, or anywhere inside it?
+function isInsideFolder(target, folder, { fs, platform = process.platform }) {
+  const fold = (p) => (platform === 'win32' || platform === 'darwin') ? p.toLowerCase() : p;
+  const rel = path.relative(fold(realLocation(fs, folder)), fold(realLocation(fs, target)));
+  return rel !== '..' && !rel.startsWith('..' + path.sep) && !path.isAbsolute(rel);
+}
+
+// Checks where a recovery file is about to be saved. It may not go in the vault or book
+// folder: whoever copied the books would get the key to them too.
+// Returns { path } (with the file extension) or { error }.
+function checkRecoveryPath(chosen, folders, { fs, platform = process.platform }) {
+  let target = chosen;
+
+  if (!/\.pvrecovery$/i.test(target)) {
+    target += '.pvrecovery';
+    // The save dialog didn't ask about replacing this one
+    if (fs.existsSync(target)) return { error: path.basename(target) + ' already exists. Choose another name.' };
+  }
+
+  // Writing would replace a link with a real file, wherever the link itself is
+  let linked = false;
+  try { linked = fs.lstatSync(target).isSymbolicLink(); }
+  catch (e) { /* nothing there yet */ }
+  if (linked) return { error: path.basename(target) + ' is a shortcut. Choose another name.' };
+
+  if (folders.some((folder) => folder && isInsideFolder(target, folder, { fs, platform }))) {
+    return { error: 'Save the recovery file somewhere outside your vault folder, so a copy of your books doesn\u2019t include the key to them.' };
+  }
+
+  return { path: target };
+}
+
 function createVaultLocation({ app, fs, shell, platform = process.platform }) {
   // Where "create automatically" puts the vault folder: Documents/Password Vault
   function autoPath() {
@@ -169,4 +217,4 @@ function createVaultLocation({ app, fs, shell, platform = process.platform }) {
   return { autoPath, autoInfo, samePath, createIn, createAutomatically, describe, seedStarterBook, openFolder };
 }
 
-module.exports = { VAULT_FOLDER_NAME, STARTER_BOOK_NAME, STARTER_COLLECTION_FILE, isIgnoredFolder, createVaultLocation };
+module.exports = { VAULT_FOLDER_NAME, STARTER_BOOK_NAME, STARTER_COLLECTION_FILE, isIgnoredFolder, checkRecoveryPath, createVaultLocation };
