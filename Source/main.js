@@ -233,7 +233,7 @@ app.whenReady().then(() => {
     catch (e) { return { error: (e && e.message) || 'Something went wrong.' }; }
   };
 
-  ipcMain.handle('get-auto-vault-path', () => vaultLocation.autoPath());
+  ipcMain.handle('get-auto-vault-info', () => vaultLocation.autoInfo(getConfig().defaultVaultPath));
   ipcMain.handle('create-default-vault', () => attempt(() => vaultLocation.createAutomatically()));
   ipcMain.handle('create-vault-folder-in', (event, parentDir) => attempt(() => vaultLocation.createIn(parentDir)));
   ipcMain.handle('describe-folder', (event, dir) => vaultLocation.describe(dir));

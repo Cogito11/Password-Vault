@@ -205,3 +205,53 @@ test('a failure from the file manager comes back as a readable error', async (t)
   const throwing = withShell(t, () => { throw new Error('boom'); });
   assert.deepEqual(await throwing.location.openFolder(throwing.root), { error: 'boom' });
 });
+
+function infoSetup(t, platform = 'linux') {
+  const { root, documents } = setup(t);
+  const location = createVaultLocation({ app: { getPath: () => documents }, fs, platform });
+  return { root, documents, location, vault: path.join(documents, VAULT_FOLDER_NAME) };
+}
+
+test('autoInfo: nothing there yet', (t) => {
+  const { location, vault } = infoSetup(t);
+  assert.deepEqual(location.autoInfo(null), { path: vault, exists: false, inUse: false });
+});
+
+test('autoInfo: a Password Vault folder is already there, but another folder is the vault', (t) => {
+  const { root, location, vault } = infoSetup(t);
+  fs.mkdirSync(vault, { recursive: true });
+  assert.deepEqual(location.autoInfo(null), { path: vault, exists: true, inUse: false });
+  assert.deepEqual(location.autoInfo(path.join(root, 'Elsewhere')), { path: vault, exists: true, inUse: false });
+});
+
+test('autoInfo: that folder is the vault folder in use', (t) => {
+  const { location, vault } = infoSetup(t);
+  fs.mkdirSync(vault, { recursive: true });
+  assert.equal(location.autoInfo(vault).inUse, true);
+  assert.equal(location.autoInfo(vault + path.sep).inUse, true);                       // trailing slash
+  assert.equal(location.autoInfo(path.join(vault, '..', VAULT_FOLDER_NAME)).inUse, true); // ..
+});
+
+test('autoInfo: a saved path that no longer exists is not "in use"', (t) => {
+  const { location, vault } = infoSetup(t);
+  assert.deepEqual(location.autoInfo(vault), { path: vault, exists: false, inUse: false });
+});
+
+test('autoInfo: a file called "Password Vault" does not count as the folder', (t) => {
+  const { documents, location, vault } = infoSetup(t);
+  touch(documents, VAULT_FOLDER_NAME);
+  assert.deepEqual(location.autoInfo(vault), { path: vault, exists: false, inUse: false });
+});
+
+test('paths compare case-insensitively on Windows and macOS only', (t) => {
+  const win = infoSetup(t, 'win32').location;
+  const mac = infoSetup(t, 'darwin').location;
+  const linux = infoSetup(t, 'linux').location;
+  assert.equal(win.samePath('/Users/Sam/Documents/Password Vault', '/users/sam/documents/password vault'), true);
+  assert.equal(mac.samePath('/Users/Sam/Documents/Password Vault', '/users/sam/documents/password vault'), true);
+  assert.equal(linux.samePath('/Users/Sam/Documents/Password Vault', '/users/sam/documents/password vault'), false);
+  assert.equal(linux.samePath('/a/b', '/a/b/'), true);
+  assert.equal(linux.samePath('/a/b', '/a/c'), false);
+  assert.equal(linux.samePath(null, '/a'), false);
+  assert.equal(linux.samePath('', ''), false);
+});

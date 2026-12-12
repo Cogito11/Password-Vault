@@ -80,6 +80,13 @@ async function useVaultFolder(vaultPath, message, created) {
 
 // "Create automatically": Documents/Password Vault
 var createVaultFolderAutomatically = guardedFolderAction(async function () {
+	// Already the vault folder in use: nothing to switch to (the option is greyed out, this is a safety net)
+	var auto = await window.electronAPI.getAutoVaultInfo();
+	if (auto.inUse) {
+		showToast('That is already your vault folder');
+		return false;
+	}
+
 	if (!(await confirmLeaveVault())) return false;
 
 	var result = await window.electronAPI.createDefaultVault();
@@ -162,8 +169,18 @@ var vaultFolderPathEl = document.getElementById('vaultFolderPath');
 var vaultFolderStatusEl = document.getElementById('vaultFolderStatus');
 var vaultFolderOpenBtn = document.getElementById('vaultFolderOpen');
 var vaultFolderChangeBtn = document.getElementById('vaultFolderChange');
-var vaultFolderCreateBtn = document.getElementById('vaultFolderCreate');
 var vaultFolderDisconnectBtn = document.getElementById('vaultFolderDisconnect');
+
+// Open the folder choices for whatever the situation is: no folder yet, a saved folder that can't
+// be found, or a working folder that is being replaced
+async function openChangeFolderModal() {
+	var stored = null;
+	try { stored = await window.electronAPI.getDefaultPath(); } catch (_) { /* treat as none */ }
+
+	if (!stored) openFolderSetupModal('none');
+	else if (_electronVaultPath === stored) openFolderSetupModal('change', stored);
+	else openFolderSetupModal('missing', stored);
+}
 
 // Show the saved folder, and whether it could actually be loaded
 async function refreshVaultFolderSettings() {
@@ -196,15 +213,10 @@ vaultFolderOpenBtn.addEventListener('click', async function () {
 	}
 });
 
-vaultFolderChangeBtn.addEventListener('click', chooseExistingVaultFolder);
-vaultFolderCreateBtn.addEventListener('click', createVaultFolderAtChosenLocation);
+// Change folder opens the same choices as the first-run prompt: create one automatically, pick
+// a location to create it in, or use an existing folder
+vaultFolderChangeBtn.addEventListener('click', openChangeFolderModal);
 vaultFolderDisconnectBtn.addEventListener('click', disconnectVaultFolder);
 
-// "Set up vault folder" in the empty state goes to the Settings section
-rightEmptyChooseBtn.addEventListener('click', function () {
-	var settingsBtn = document.getElementById('settingsBtn');
-	if (settingsBtn) settingsBtn.click();
-
-	var section = document.getElementById('settingsVaultFolderSection');
-	if (section) section.scrollIntoView({ block: 'start' });
-});
+// "Set up vault folder" in the empty state opens the choices directly
+rightEmptyChooseBtn.addEventListener('click', openChangeFolderModal);

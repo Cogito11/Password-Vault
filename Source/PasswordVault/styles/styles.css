@@ -1973,6 +1973,9 @@ body.reordering-attr * { cursor: grabbing !important; }
   gap: 3px;
 }
 .folder-setup-missing[hidden] { display: none; }
+/* The same box showing the folder currently in use, not a problem */
+.folder-setup-missing.neutral { background: var(--surface); border-color: var(--border); }
+.folder-setup-missing.neutral .folder-setup-missing-label { color: var(--amber); }
 .folder-setup-missing-label {
   font-family: var(--mono);
   font-size: 10px;
@@ -2009,7 +2012,8 @@ body.reordering-attr * { cursor: grabbing !important; }
   background: var(--amber-dim);
   outline: none;
 }
-.folder-option:disabled { opacity: 0.55; cursor: default; }
+.folder-option:disabled { opacity: 0.5; cursor: not-allowed; }
+.folder-option:disabled .folder-option-chevron { visibility: hidden; }
 .folder-option-icon {
   width: 38px;
   height: 38px;
@@ -2032,6 +2036,7 @@ body.reordering-attr * { cursor: grabbing !important; }
   color: var(--text);
 }
 .folder-option-tag[hidden] { display: none; }
+.folder-option-tag.muted { color: var(--text-muted); border-color: var(--border-hover); }
 .folder-option-tag {
   font-family: var(--mono);
   font-size: 9px;

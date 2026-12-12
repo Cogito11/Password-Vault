@@ -247,13 +247,9 @@
                 <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><path d="M15 3h6v6"/><path d="M10 14 21 3"/></svg>
                 Open vault folder
               </button>
-              <button type="button" class="settings-action-btn primary" id="vaultFolderChange">
+              <button type="button" class="settings-action-btn" id="vaultFolderChange" title="Choose, create or switch to a different vault folder">
                 <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
                 Change folder…
-              </button>
-              <button type="button" class="settings-action-btn" id="vaultFolderCreate">
-                <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
-                Create new folder…
               </button>
               <button type="button" class="settings-action-btn danger" id="vaultFolderDisconnect" hidden>
                 <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
@@ -486,18 +482,18 @@
     <div class="modal-body" style="gap:16px;">
       <p class="folder-setup-lead" id="folderSetupLead">Password Vault saves your passwords to your vault folder. Choose how you’d like to set one up.</p>
       <div class="folder-setup-missing" id="folderSetupMissing" hidden>
-        <div class="folder-setup-missing-label">Looking for</div>
+        <div class="folder-setup-missing-label" id="folderSetupMissingLabel">Looking for</div>
         <div class="folder-setup-missing-path" id="folderSetupMissingPath"></div>
       </div>
 
       <div class="folder-setup-options">
         <button type="button" class="folder-option" id="folderOptAuto">
-          <span class="folder-option-icon">
+          <span class="folder-option-icon" id="folderOptAutoIcon">
             <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>
           </span>
           <span class="folder-option-text">
-            <span class="folder-option-title">Create automatically <span class="folder-option-tag" id="folderOptAutoTag">Easiest</span></span>
-            <span class="folder-option-sub">Makes a “Password Vault” folder in your Documents.</span>
+            <span class="folder-option-title"><span id="folderOptAutoTitle">Create automatically</span> <span class="folder-option-tag" id="folderOptAutoTag">Easiest</span></span>
+            <span class="folder-option-sub" id="folderOptAutoSub">Makes a “Password Vault” folder in your Documents.</span>
             <span class="folder-option-path" id="folderOptAutoPath"></span>
           </span>
           <svg class="folder-option-chevron" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>

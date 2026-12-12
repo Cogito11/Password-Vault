@@ -20,10 +20,33 @@ function isIgnoredFolder(name) {
   return name.startsWith('.') || name === '$RECYCLE.BIN' || name === 'System Volume Information' || name === 'node_modules';
 }
 
-function createVaultLocation({ app, fs, shell }) {
+function createVaultLocation({ app, fs, shell, platform = process.platform }) {
   // Where "create automatically" puts the vault folder: Documents/Password Vault
   function autoPath() {
     return path.join(app.getPath('documents'), VAULT_FOLDER_NAME);
+  }
+
+  // Are these the same folder? Trailing slashes and ".." don't matter, and on Windows and macOS
+  // (where the file system ignores case by default) neither does capitalisation.
+  function samePath(a, b) {
+    if (typeof a !== 'string' || typeof b !== 'string' || !a || !b) return false;
+    const x = path.resolve(a);
+    const y = path.resolve(b);
+    return (platform === 'win32' || platform === 'darwin') ? x.toLowerCase() === y.toLowerCase() : x === y;
+  }
+
+  // What "Create automatically" would find where it puts the folder:
+  //   exists  a "Password Vault" folder is already there (so it would be used, not created)
+  //   inUse   and it is the vault folder the app is using right now
+  // `currentVaultPath` is the saved vault folder, or null.
+  function autoInfo(currentVaultPath) {
+    const target = autoPath();
+
+    let exists = false;
+    try { exists = fs.statSync(target).isDirectory(); }
+    catch (e) { /* not there, or not readable: treat as not there */ }
+
+    return { path: target, exists, inUse: exists && samePath(target, currentVaultPath) };
   }
 
   // Create (or reuse) a "Password Vault" folder inside `parentDir`.
@@ -143,7 +166,7 @@ function createVaultLocation({ app, fs, shell }) {
     }
   }
 
-  return { autoPath, createIn, createAutomatically, describe, seedStarterBook, openFolder };
+  return { autoPath, autoInfo, samePath, createIn, createAutomatically, describe, seedStarterBook, openFolder };
 }
 
 module.exports = { VAULT_FOLDER_NAME, STARTER_BOOK_NAME, STARTER_COLLECTION_FILE, isIgnoredFolder, createVaultLocation };
