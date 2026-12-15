@@ -49,24 +49,34 @@ async function confirmLeaveVault() {
 	);
 }
 
-// What to tell the person after a vault folder was created (or an existing one reused)
-function createdMessage(result, createdText, reusedText, locked) {
-	if (result.starterBook) return createdText + ', with a ' + (locked ? 'locked ' : '') + '\u201c' + result.starterBook + '\u201d book ready';
+// What to tell the person after a vault folder was created (or an existing one reused).
+// `lock` is what askToLockStarterBook returned.
+function createdMessage(result, createdText, reusedText, lock) {
+	if (result.starterBook) {
+		return createdText + ', with a ' + (lock ? 'locked ' : '') + '\u201c' + result.starterBook + '\u201d book ready'
+			+ (lock && lock.recoveryPath ? ' and a recovery file saved' : '');
+	}
 	return result.existed ? reusedText : createdText;
 }
 
 // A brand-new vault comes with an empty starter book. Ask whether to lock it before the vault is
-// loaded. Resolves to the password to lock it with, or null to leave it unlocked. An existing
-// folder that was reused gets no starter book, so there is nothing to ask about.
+// loaded. Resolves to { password, recoveryPath } to lock it, or null to leave it unlocked. An
+// existing folder that was reused gets no starter book, so there is nothing to ask about.
 function askToLockStarterBook(created) {
 	if (!created || !created.starterBook) return Promise.resolve(null);
-	return askLockStarterBook(created.starterBook);
+	return askLockStarterBook(created.starterBook, created.path);
+}
+
+// An error message as a sentence, so that more can follow it
+function asSentence(message) {
+	var text = String(message || 'unknown error').trim();
+	return /[.!?]$/.test(text) ? text : text + '.';
 }
 
 // Make vaultPath THE vault folder: remember it, drop whatever was open, load it.
 // `created` is the result of creating the folder: a brand-new vault opens on its starter book,
-// locked with `lockPassword` when one is given.
-async function useVaultFolder(vaultPath, message, created, lockPassword) {
+// locked (and given a recovery file) as `lock` says, when one is given.
+async function useVaultFolder(vaultPath, message, created, lock) {
 	await window.electronAPI.setDefaultPath(vaultPath);
 	if (created && created.starterBook) saveLastBook(vaultPath, created.starterBook);
 
@@ -76,13 +86,24 @@ async function useVaultFolder(vaultPath, message, created, lockPassword) {
 
 	await loadFromElectronPath(vaultPath);
 
-	// Lock the starter book if that was asked for. It is still empty, so nothing is at risk if
-	// this fails: say so, and the book stays as it was, ready to be locked from Edit.
-	if (lockPassword && created && created.starterBook && bookHandles[created.starterBook]) {
+	// Lock the starter book, and give it a recovery file, if that was asked for. It is still
+	// empty, so nothing is at risk if this fails: say what did happen, and that Edit can do the rest.
+	if (lock && created && created.starterBook && bookHandles[created.starterBook]) {
+		var starter = created.starterBook;
+		var locked = false;
+
 		try {
-			await doEncryptBook(created.starterBook, lockPassword);
+			await doEncryptBook(starter, lock.password);
+			locked = true;
+
+			if (lock.recoveryPath) {
+				var savedAt = await doSetRecoveryKey(starter, lock.password, lock.recoveryPath);
+				reportRecoveryFileName(lock.recoveryPath, savedAt);
+			}
 		} catch (err) {
-			message = 'The vault folder was created, but \u201c' + created.starterBook + '\u201d could not be locked: ' + ((err && err.message) || 'unknown error') + ' You can lock it from Edit.';
+			message = locked
+				? 'The vault folder was created and \u201c' + starter + '\u201d is locked, but its recovery file could not be saved: ' + asSentence(err && err.message) + ' You can create one from Edit.'
+				: 'The vault folder was created, but \u201c' + starter + '\u201d could not be locked: ' + asSentence(err && err.message) + ' You can lock it from Edit.';
 		}
 	}
 
@@ -111,9 +132,9 @@ var createVaultFolderAutomatically = guardedFolderAction(async function () {
 	var result = await window.electronAPI.createDefaultVault();
 	if (result.error) throw new Error(result.error);
 
-	var lockPassword = await askToLockStarterBook(result);
+	var lock = await askToLockStarterBook(result);
 
-	await useVaultFolder(result.path, createdMessage(result, 'Vault folder created: ' + folderLabel(result.path), 'Using your existing \u201c' + folderLabel(result.path) + '\u201d folder', !!lockPassword), result, lockPassword);
+	await useVaultFolder(result.path, createdMessage(result, 'Vault folder created: ' + folderLabel(result.path), 'Using your existing \u201c' + folderLabel(result.path) + '\u201d folder', lock), result, lock);
 	return true;
 });
 
@@ -127,9 +148,9 @@ var createVaultFolderAtChosenLocation = guardedFolderAction(async function () {
 	var result = await window.electronAPI.createVaultFolderIn(parent);
 	if (result.error) throw new Error(result.error);
 
-	var lockPassword = await askToLockStarterBook(result);
+	var lock = await askToLockStarterBook(result);
 
-	await useVaultFolder(result.path, createdMessage(result, 'Vault folder created in ' + folderLabel(parent), 'Using the existing \u201c' + folderLabel(result.path) + '\u201d folder in ' + folderLabel(parent), !!lockPassword), result, lockPassword);
+	await useVaultFolder(result.path, createdMessage(result, 'Vault folder created in ' + folderLabel(parent), 'Using the existing \u201c' + folderLabel(result.path) + '\u201d folder in ' + folderLabel(parent), lock), result, lock);
 	return true;
 });
 
