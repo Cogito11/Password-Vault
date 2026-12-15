@@ -4,17 +4,14 @@
 // ═══════════════════════════════
 
 // Vault / folder Values
-var collections = {};
+var collections = {}; // the collections of the book on screen (the same object as bookHandles[activeBookName].collections)
 var activeFile = null;
-var vaultKey = null; // CryptoKey when an encrypted vault is open
-var isEncryptedVault = false;
 
 // The vault folder is always opened by absolute path and read / written through
 // the Node fs bridge (window.vault).
 var _electronVaultPath = null;
 
-// Multi book mode
-var isMultiBookMode = false;
+// Books. A vault folder holds its books as sub-folders.
 var bookHandles = {};   // bookName -> { path, isEncrypted, isUnlocked, key, salt, collections }
 var activeBookName = null; // book whose collections are on screen (unlocked)
 var selectedBookName = null; // book chosen in the book picker. Same as activeBookName, except an encrypted

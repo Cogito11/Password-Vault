@@ -64,14 +64,14 @@ renameCollSaveBtn.addEventListener('click', async function () {
 			// Optimistic update - roll back on failure 
 			collections[newFilename] = entries;
 			delete collections[renamingFile];
-			if (isMultiBookMode && activeBookName) bookHandles[activeBookName].collections = collections;
+			if (activeBookName) bookHandles[activeBookName].collections = collections;
 			
 			try {
 				await reEncryptVault();
 			} catch (e) {
 				delete collections[newFilename];
 				collections[renamingFile] = entries;
-				if (isMultiBookMode && activeBookName) bookHandles[activeBookName].collections = collections;
+				if (activeBookName) bookHandles[activeBookName].collections = collections;
 				throw e;
 			}
 		

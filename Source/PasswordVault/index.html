@@ -73,7 +73,7 @@
       </div>
     </div>
 
-    <!-- Collections sub-head: shown in multi-book mode -->
+    <!-- Collections sub-head: shown once a vault folder is loaded -->
     <div class="coll-section-head" id="collSectionHead">
       <div class="coll-section-head-row">
         <span class="coll-section-titles">
@@ -540,6 +540,62 @@
   </div>
 </div>
 
+<!-- Lock this Password Book? Shown while a new vault folder is being set up -->
+<div class="modal-overlay" id="starterLockOverlay">
+  <div class="modal">
+
+    <div class="modal-head">
+      <div class="modal-head-title">Lock this Password Book?</div>
+      <button class="modal-close" id="starterLockClose" aria-label="Skip locking">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+
+    <div class="modal-body">
+
+      <p class="folder-setup-lead" id="starterLockLead"></p>
+
+      <div class="toggle-row">
+        <div class="toggle-label-group">
+          <div class="toggle-label">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            Lock with a password
+          </div>
+          <div class="toggle-sub">Encrypts the book. You will need the password to open it.</div>
+        </div>
+        <label class="toggle-switch">
+          <input type="checkbox" id="starterLockToggle" aria-label="Lock with a password">
+          <div class="toggle-track"></div>
+          <div class="toggle-thumb"></div>
+        </label>
+      </div>
+
+      <div class="encrypt-fields" id="starterLockFields">
+
+        <div class="modal-field">
+          <div class="modal-label">Password</div>
+          <input class="modal-input" id="starterLockPw" type="password" placeholder="Enter book password…" autocomplete="new-password">
+          <div class="pw-strength-track"><div class="pw-strength-bar" id="starterLockStrBar"></div></div>
+          <div class="pw-strength-label" id="starterLockStrLabel"></div>
+        </div>
+
+        <div class="modal-field">
+          <div class="modal-label">Confirm Password</div>
+          <input class="modal-input" id="starterLockPwConfirm" type="password" placeholder="Confirm password…" autocomplete="new-password">
+        </div>
+
+      </div>
+
+    </div>
+
+    <div class="modal-footer">
+      <div class="modal-footer-info" id="starterLockInfo"></div>
+      <button type="button" class="save-btn blue" id="starterLockContinue">Continue</button>
+    </div>
+
+  </div>
+</div>
+
 <!-- Rename Collection Modal -->
 <div class="modal-overlay" id="renameCollOverlay">
   <div class="modal" style="max-width:420px;">
@@ -838,6 +894,7 @@
   <script src="javascript/modals/edit-book.js"></script>
   <script src="javascript/modals/settings.js"></script>
   <script src="javascript/modals/folder-setup.js"></script>
+  <script src="javascript/modals/starter-lock.js"></script>
 
   <script src="javascript/app.js"></script>
 

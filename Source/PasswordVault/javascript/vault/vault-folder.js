@@ -50,14 +50,23 @@ async function confirmLeaveVault() {
 }
 
 // What to tell the person after a vault folder was created (or an existing one reused)
-function createdMessage(result, createdText, reusedText) {
-	if (result.starterBook) return createdText + ', with a \u201c' + result.starterBook + '\u201d book ready';
+function createdMessage(result, createdText, reusedText, locked) {
+	if (result.starterBook) return createdText + ', with a ' + (locked ? 'locked ' : '') + '\u201c' + result.starterBook + '\u201d book ready';
 	return result.existed ? reusedText : createdText;
 }
 
+// A brand-new vault comes with an empty starter book. Ask whether to lock it before the vault is
+// loaded. Resolves to the password to lock it with, or null to leave it unlocked. An existing
+// folder that was reused gets no starter book, so there is nothing to ask about.
+function askToLockStarterBook(created) {
+	if (!created || !created.starterBook) return Promise.resolve(null);
+	return askLockStarterBook(created.starterBook);
+}
+
 // Make vaultPath THE vault folder: remember it, drop whatever was open, load it.
-// `created` is the result of creating the folder: a brand-new vault opens on its starter book.
-async function useVaultFolder(vaultPath, message, created) {
+// `created` is the result of creating the folder: a brand-new vault opens on its starter book,
+// locked with `lockPassword` when one is given.
+async function useVaultFolder(vaultPath, message, created, lockPassword) {
 	await window.electronAPI.setDefaultPath(vaultPath);
 	if (created && created.starterBook) saveLastBook(vaultPath, created.starterBook);
 
@@ -66,6 +75,16 @@ async function useVaultFolder(vaultPath, message, created) {
 	closeFolderSetupModal();
 
 	await loadFromElectronPath(vaultPath);
+
+	// Lock the starter book if that was asked for. It is still empty, so nothing is at risk if
+	// this fails: say so, and the book stays as it was, ready to be locked from Edit.
+	if (lockPassword && created && created.starterBook && bookHandles[created.starterBook]) {
+		try {
+			await doEncryptBook(created.starterBook, lockPassword);
+		} catch (err) {
+			message = 'The vault folder was created, but \u201c' + created.starterBook + '\u201d could not be locked: ' + ((err && err.message) || 'unknown error') + ' You can lock it from Edit.';
+		}
+	}
 
 	// A brand-new vault opens straight on its starter collection. "All Passwords" has no
 	// New Password button (it can't know which collection to add to), so landing there
@@ -92,7 +111,9 @@ var createVaultFolderAutomatically = guardedFolderAction(async function () {
 	var result = await window.electronAPI.createDefaultVault();
 	if (result.error) throw new Error(result.error);
 
-	await useVaultFolder(result.path, createdMessage(result, 'Vault folder created: ' + folderLabel(result.path), 'Using your existing \u201c' + folderLabel(result.path) + '\u201d folder'), result);
+	var lockPassword = await askToLockStarterBook(result);
+
+	await useVaultFolder(result.path, createdMessage(result, 'Vault folder created: ' + folderLabel(result.path), 'Using your existing \u201c' + folderLabel(result.path) + '\u201d folder', !!lockPassword), result, lockPassword);
 	return true;
 });
 
@@ -106,7 +127,9 @@ var createVaultFolderAtChosenLocation = guardedFolderAction(async function () {
 	var result = await window.electronAPI.createVaultFolderIn(parent);
 	if (result.error) throw new Error(result.error);
 
-	await useVaultFolder(result.path, createdMessage(result, 'Vault folder created in ' + folderLabel(parent), 'Using the existing \u201c' + folderLabel(result.path) + '\u201d folder in ' + folderLabel(parent)), result);
+	var lockPassword = await askToLockStarterBook(result);
+
+	await useVaultFolder(result.path, createdMessage(result, 'Vault folder created in ' + folderLabel(parent), 'Using the existing \u201c' + folderLabel(result.path) + '\u201d folder in ' + folderLabel(parent), !!lockPassword), result, lockPassword);
 	return true;
 });
 

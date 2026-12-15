@@ -323,12 +323,8 @@ function bookRenameConflict(info, oldName, newName) {
 	if (known) return true;
 
 	// Folders that exist on disk but aren't loaded (added outside the app)
-	var base = isMultiBookMode
-		? _electronVaultPath
-		: info.path.substring(0, Math.max(info.path.lastIndexOf('/'), info.path.lastIndexOf('\\')));
-
 	try {
-		return window.vault.readDir(base).some(function (e) { return nameKey(e.name) === nameKey(newName); });
+		return window.vault.readDir(_electronVaultPath).some(function (e) { return nameKey(e.name) === nameKey(newName); });
 	} catch (_) {
 		return false;
 	}

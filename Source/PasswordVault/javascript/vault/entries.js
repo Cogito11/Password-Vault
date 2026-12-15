@@ -30,8 +30,8 @@ async function saveNewEntries() {
 		// Update in-memory state
 		collections[target] = combined;
 		
-		// If in multi-book mode, sync this collection back into the active book
-		if (isMultiBookMode && activeBookName) {
+		// Sync this collection back into the active book
+		if (activeBookName) {
 			bookHandles[activeBookName].collections = collections;
 		}
 
@@ -84,7 +84,7 @@ async function saveNewEntries() {
 
 		// The save failed: restore the previous list so memory matches what's on disk
 		collections[target] = existing;
-		if (isMultiBookMode && activeBookName) bookHandles[activeBookName].collections = collections;
+		if (activeBookName) bookHandles[activeBookName].collections = collections;
 
 		// Show error message inside modal
 		modalInfo.textContent = 'Error: ' + err.message;

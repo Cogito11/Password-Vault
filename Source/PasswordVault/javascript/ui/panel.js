@@ -117,11 +117,9 @@ function hideRightPanel() {
 // Reset ALL vault-related state back to "nothing loaded". 
 // This is used when:
 // - The vault folder is changed or disconnected
-// - The only book in a single-book vault is deleted
 // WHAT THIS RESETS:
 // - Data (collections, keys, handles)
 // - UI (panels, lists, buttons)
-// - Mode flags (multi-book, encryption...)
 function resetVaultState() {
 
 	// Take any decrypted data off the screen first
@@ -130,14 +128,9 @@ function resetVaultState() {
 	// Core Data
 	collections      = {};
 	activeFile       = null;
-	vaultKey         = null;
-	isEncryptedVault = false;
-
-	// Mode Flags
-	isMultiBookMode  = false;
 	_electronVaultPath  = null;
 
-	// Multi Book State
+	// Books
 	bookHandles         = {};
 	activeBookName      = null;
 	selectedBookName    = null;
@@ -166,7 +159,7 @@ function resetVaultState() {
 	bookNameEl.textContent = 'No book open';
 	colHeadLabel.textContent = 'Password Book';
 
-	// Hide multi book UI
+	// Hide the book list
 	booksPanel.classList.remove('visible');
 	collSectionHead.classList.remove('visible');
 

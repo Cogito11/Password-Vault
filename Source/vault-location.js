@@ -157,7 +157,7 @@ function createVaultLocation({ app, fs, shell, platform = process.platform }) {
   // user picked is adopted, because every sub-folder of the vault folder shows up as
   // a password book (so picking e.g. Documents would list all of its folders).
   //   'empty'        nothing in it
-  //   'vault'        has collections / an encrypted book, directly or in a sub-folder
+  //   'vault'        has books: sub-folders holding collections or an encrypted book
   //   'unrecognised' has other things, and nothing that looks like a vault
   //   null           it can't be read
   function describe(dir) {
@@ -170,9 +170,9 @@ function createVaultLocation({ app, fs, shell, platform = process.platform }) {
     const visible = entries.filter(e => !isIgnoredFolder(e.name));
     if (visible.length === 0) return { state: 'empty', itemCount: 0 };
 
+    // Books are sub-folders. Collections or a vault.enc sitting loose in this folder aren't
+    // part of any book, so they don't make it a vault.
     const isVaultFile = e => e.isFile() && /\.(txt|enc)$/i.test(e.name);
-    if (visible.some(isVaultFile)) return { state: 'vault', itemCount: visible.length };
-
     const folders = visible.filter(e => e.isDirectory());
     let recognised = 0;
     let nonEmpty = 0;
@@ -187,7 +187,7 @@ function createVaultLocation({ app, fs, shell, platform = process.platform }) {
       if (innerVisible.some(isVaultFile)) recognised++;
     });
 
-    // Loose files and no folders: someone's documents, not a vault
+    // Loose files and no book folders: someone's documents, not a vault
     if (recognised > 0) return { state: 'vault', itemCount: visible.length };
 
     // Only empty folders (e.g. books that haven't had a collection added yet) is still a fair vault

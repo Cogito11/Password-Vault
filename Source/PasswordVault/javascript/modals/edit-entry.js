@@ -247,7 +247,7 @@ saveEditBtn.addEventListener('click', async function () {
 
   // editingCollName
   collections[editingCollName][editingIdx] = { name: name, attrs: attrs };
-  if (isMultiBookMode && activeBookName) bookHandles[activeBookName].collections = collections;
+  if (activeBookName) bookHandles[activeBookName].collections = collections;
 
   saveEditBtn.disabled = true;
   saveEditBtn.textContent = 'Saving\u2026';
@@ -303,7 +303,7 @@ async function deleteEntry(idx, collName) {
   if (!confirmed) return;
 
   collections[collName].splice(idx, 1); 
-  if (isMultiBookMode && activeBookName) bookHandles[activeBookName].collections = collections;
+  if (activeBookName) bookHandles[activeBookName].collections = collections;
 
   try {
     if (bookIsEncrypted()) 
@@ -331,7 +331,7 @@ async function deleteEntry(idx, collName) {
     
   } catch (err) {
     collections[collName].splice(idx, 0, entry);
-    if (isMultiBookMode && activeBookName) bookHandles[activeBookName].collections = collections;
+    if (activeBookName) bookHandles[activeBookName].collections = collections;
     showToast('Error: ' + err.message);
   }
 }

@@ -249,9 +249,9 @@ saveBookBtn.addEventListener('click', async function () {
 
 		// A book made in the vault folder becomes the open one (see openNewBook); one made
 		// somewhere else isn't part of this vault, so there is nothing to open
-		var opensHere = isMultiBookMode && parentPath === _electronVaultPath;
+		var opensHere = parentPath === _electronVaultPath;
 
-		if (isMultiBookMode) await rescanVaultFolder();
+		await rescanVaultFolder();
 
 		if (opensHere) {
 			try {

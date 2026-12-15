@@ -14,9 +14,8 @@ function quickSearchBooks() {
 	return Object.keys(bookHandles).filter(function (name) {
 		return bookHandles[name].isUnlocked;
 	}).map(function (name) {
-		// The book on screen (always the case with a single book) is edited
-		// through the `collections` global
-		var onScreen = !isMultiBookMode || name === activeBookName;
+		// The book on screen is edited through the `collections` global
+		var onScreen = name === activeBookName;
 		return { name: name, collections: onScreen ? collections : bookHandles[name].collections };
 	});
 }

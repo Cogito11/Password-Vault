@@ -26,9 +26,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   
   scanVaultStructure: (vaultPath) => ipcRenderer.invoke('scan-vault-structure', vaultPath),
 
-    // On-demand file reads
+    // On-demand file read
     readBookFiles: (bookPath)  => ipcRenderer.invoke('read-book-files', bookPath),
-    readVaultFiles: (vaultPath) => ipcRenderer.invoke('read-vault-files', vaultPath),
 
   // Clipboard
   /**

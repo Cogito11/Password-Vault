@@ -1,7 +1,7 @@
 // ═══════════════════════════════
 // UI / SIDEBAR  —  left-panel rendering
 // Handles:
-// - Multi-book (vault folder) view
+// - The list of books in the vault folder
 // - Collections (files) list
 // ═══════════════════════════════
 
@@ -23,15 +23,14 @@ function setCollSectionCount(count) {
 	collSectionCount.textContent = ' (' + count + ')';
 }
 
-// Multi-book panel
-// Enter multi-book mode (a folder containing multiple vaults/books). 
+// Book list
+// Show the books of the vault folder.
 // @param {Array} subBooks
 // Each item: { name, isEncrypted }
 // WHAT THIS DOES:
-// - Switches UI into "vault folder" mode
 // - Clears collection view
 // - Populates list of books (folders)
-function enterMultiBookMode(subBooks) {
+function showVaultBooks(subBooks) {
 
 	// Update header labels
 	colHeadLabel.textContent = 'Password Book';
@@ -43,7 +42,7 @@ function enterMultiBookMode(subBooks) {
 	// Show number of books
 	setBooksPanelCount(subBooks.length);
 	
-	// Nothing is open or selected yet in this mode
+	// Nothing is open or selected yet
 	setSelectedBook(null);
 	setCollSectionCount(0, null);
 	
@@ -161,35 +160,6 @@ function buildSidebar(results) {
 	results.forEach(function (r) { 
 		addCollBtn(r.name, r.entries.length); 
 	});
-
-	// Single book mode UI adjustments
-	if (!isMultiBookMode) {
-
-		booksPanel.classList.add('visible');
-		collSectionHead.classList.add('visible');
-		booksList.innerHTML = '';
-		var bookInfo = bookHandles[vaultName()];
-
-		if (isEncryptedVault)
-		{
-			var isLocked = !(bookInfo && bookInfo.isUnlocked);
-
-			// only shows static lock icon if still locked
-			addBookBtn(vaultName(), isLocked);
-		} 
-		else 
-		{
-			// plain book, no lock EVER
-			addBookBtn(vaultName(), false);
-		}
-
-		newCollBtn.classList.remove('hidden');
-		
-		// The one book in this vault is the selected one
-		setBooksPanelCount(1);
-		setSelectedBook(vaultName());
-		setCollSectionCount(results.length);
-	}
 }
 
 // Add a single collection row to the sidebar.

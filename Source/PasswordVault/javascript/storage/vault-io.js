@@ -3,28 +3,19 @@
 // bridge (window.vault). Writes are crash-safe, see fs-atomic.js.
 // ═══════════════════════════════
 
-// Returns the display name of the vault by extracting the last segment of
-// the Electron vault path, falling back to the full path if it has no separators.
-function vaultName() {
-	if (_electronVaultPath) {
-		return _electronVaultPath.split(/[\/\\]/).filter(Boolean).pop() || _electronVaultPath;
-	}
-	return 'Vault';
-}
-
 // Returns the AES-GCM CryptoKey for the active book, or null if it is plain text.
-function getBookKey() { return isMultiBookMode ? (bookHandles[activeBookName] ? bookHandles[activeBookName].key : null) : vaultKey; }
+function getBookKey() { return bookHandles[activeBookName] ? bookHandles[activeBookName].key : null; }
 
 // Returns whether the active book is encrypted.
-function bookIsEncrypted()  { return isMultiBookMode ? (bookHandles[activeBookName] ? bookHandles[activeBookName].isEncrypted : false) : isEncryptedVault; }
+function bookIsEncrypted()  { return bookHandles[activeBookName] ? bookHandles[activeBookName].isEncrypted : false; }
 
-// Returns the absolute filesystem path for the active book directory.
-// In multi-book mode this is the book's own subdirectory; otherwise the vault root.
+// Returns the absolute filesystem path for the active book directory (the book's own
+// sub-folder of the vault folder), or null when no book is open.
 function getBookPath() {
-	if (isMultiBookMode && activeBookName && bookHandles[activeBookName]) {
+	if (activeBookName && bookHandles[activeBookName]) {
 		return bookHandles[activeBookName].path || null;
 	}
-	return _electronVaultPath || null;
+	return null;
 }
 
 // Active-book I/O

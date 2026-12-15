@@ -170,8 +170,7 @@ async function writeImportedCollection(bookName, entries) {
 	if (!info) throw new Error('Book not found');
 	if (info.isEncrypted && !info.isUnlocked) throw new Error('Unlock "' + bookName + '" first.');
 
-	// In single-book mode there is only ever one book loaded, so it's always "active"
-	var isTargetActive = isMultiBookMode ? (activeBookName === bookName) : true;
+	var isTargetActive = activeBookName === bookName;
 
 	// A plain book that has never been opened this session only has an empty
 	// in-memory stub (see loader.js). Load its real files first so we don't
@@ -185,7 +184,7 @@ async function writeImportedCollection(bookName, entries) {
 	var filename = nextImportFilename(target, info.path);
 
 	target[filename] = entries;
-	if (isMultiBookMode && isTargetActive) info.collections = collections;
+	if (isTargetActive) info.collections = collections;
 
 	try {
 		if (info.isEncrypted) {
@@ -255,16 +254,14 @@ async function handleCsvImportFile(file) {
 		var info = bookHandles[bookName];
 
 		// Keep that book's sidebar row in sync even if it isn't open right now
-		if (isMultiBookMode) {
-			var meta = document.getElementById('book-meta-' + bookName);
-			if (meta) {
-				var cnt = Object.keys(info.collections).length;
-				meta.textContent = cnt + ' collection' + (cnt !== 1 ? 's' : '') + (info.isEncrypted ? ' \xb7 encrypted' : ' \xb7 plain text');
-			}
+		var meta = document.getElementById('book-meta-' + bookName);
+		if (meta) {
+			var cnt = Object.keys(info.collections).length;
+			meta.textContent = cnt + ' collection' + (cnt !== 1 ? 's' : '') + (info.isEncrypted ? ' \xb7 encrypted' : ' \xb7 plain text');
 		}
 
 		// If the target book is the one currently open, refresh the visible list
-		var isCurrentlyOpen = isMultiBookMode ? (activeBookName === bookName) : (bookName === vaultName());
+		var isCurrentlyOpen = activeBookName === bookName;
 		if (isCurrentlyOpen) {
 			var results = Object.keys(collections).sort().map(function (k) {
 				return { name: k, entries: collections[k] };

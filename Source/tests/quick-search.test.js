@@ -10,7 +10,7 @@ const entry = (name, attrs) => ({ name, attrs: Object.entries(attrs).map(([key, 
 // quick-search.js with the real secret-field detection, and stand-ins for the app state around it
 function load(state = {}) {
   const sandbox = {
-    bookHandles: {}, collections: {}, isMultiBookMode: true, activeBookName: null,
+    bookHandles: {}, collections: {}, activeBookName: null,
     idleChecks: 0,
     checkIdle() { sandbox.idleChecks++; },
     noteActivity() {},
@@ -101,7 +101,7 @@ test('plain books are loaded for the search; locked ones are only counted', asyn
 test('copy checks the idle lock first and passes on the clipboard-clear setting', async () => {
   const collections = { 'a.txt': [entry('Mail', { Password: 'pw1' })] };
   const sandbox = load({
-    isMultiBookMode: false,
+    activeBookName: 'Solo',
     collections,
     bookHandles: { Solo: { path: '/v', isEncrypted: false, isUnlocked: true, collections: {} } },
   });

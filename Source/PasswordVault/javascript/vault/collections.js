@@ -148,8 +148,8 @@ async function deleteCollection(filename) {
 			// Remove from memory
 			delete collections[filename];
 
-			// Sync to active book if in multi book mode
-			if (isMultiBookMode && activeBookName) {
+			// Keep the active book's record in step
+			if (activeBookName) {
 				bookHandles[activeBookName].collections = collections;
 			}
 
@@ -160,7 +160,7 @@ async function deleteCollection(filename) {
 				// Rollback if the encryption failed
 				collections[filename] = deleted;
 
-				if (isMultiBookMode && activeBookName) {
+				if (activeBookName) {
 					bookHandles[activeBookName].collections = collections;
 				}
 
@@ -191,10 +191,10 @@ async function deleteCollection(filename) {
 		}
 
 		// Refresh the "· N From "Book Name"" count in the Collections header
-		setCollSectionCount(Object.keys(collections).length, isMultiBookMode ? activeBookName : vaultName());
+		setCollSectionCount(Object.keys(collections).length, activeBookName);
 
 		// Update book meta data
-		if (isMultiBookMode && activeBookName) {
+		if (activeBookName) {
 			var bookMeta = document.getElementById('book-meta-' + activeBookName);
 			
 			if (bookMeta) {

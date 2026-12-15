@@ -14,7 +14,6 @@ function load() {
     console,
     bookHandles: { Work: locked },
     editingBookName: 'Work',
-    isMultiBookMode: true,
     _electronVaultPath: '/vault',
     window: { vault: { rename: record('rename'), deleteFile: record('deleteFile'), rmdir: record('rmdir'), writeFileBin: record('writeFileBin') } },
     namedBookWriteFile: record('write'),

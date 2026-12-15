@@ -6,7 +6,7 @@
 var lastEntryTarget = {};
 
 function entryTargetKey() {
-	return isMultiBookMode ? (activeBookName || '') : '';
+	return activeBookName || '';
 }
 
 // Open / close
@@ -303,7 +303,7 @@ async function saveNewCollection() {
 
 	try {
 		collections[filename] = newEntries;
-		if (isMultiBookMode && activeBookName) bookHandles[activeBookName].collections = collections;
+		if (activeBookName) bookHandles[activeBookName].collections = collections;
 
 		if (bookIsEncrypted()) 
 		{
@@ -321,7 +321,7 @@ async function saveNewCollection() {
 			allBtnEl.querySelector('.coll-n').textContent = total + ' passwords total';
 		}
 
-		if (isMultiBookMode && activeBookName) 
+		if (activeBookName) 
 		{
 			var meta = document.getElementById('book-meta-' + activeBookName);
 			if (meta) 
@@ -343,7 +343,7 @@ async function saveNewCollection() {
 		
 	} catch (err) {
 		delete collections[filename];
-		if (isMultiBookMode && activeBookName) bookHandles[activeBookName].collections = collections;
+		if (activeBookName) bookHandles[activeBookName].collections = collections;
 		modalInfo.textContent = 'Error: ' + err.message;
 		modalInfo.style.color = '#e05555';
 		setTimeout(function () { modalInfo.style.color = ''; }, 3000);

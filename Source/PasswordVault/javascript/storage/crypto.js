@@ -253,7 +253,7 @@ function reEncryptBook(bookName) {
 	var info = bookHandles[bookName];
 
 	// The active book's collections live in the global; other books keep theirs on the handle
-	var activeName = isMultiBookMode ? activeBookName : vaultName();
+	var activeName = activeBookName;
 	var coll = (bookName === activeName) ? collections : (info && info.collections);
 
 	// The key is read when the save runs, so it follows a password change ahead of it
@@ -273,7 +273,7 @@ function reEncryptBook(bookName) {
 
 // Re-saves the active book (kept as the single entry point for existing callers)
 async function reEncryptVault() {
-	await reEncryptBook(isMultiBookMode ? activeBookName : vaultName());
+	await reEncryptBook(activeBookName);
 }
 
 // Decrypts a vault.enc file and checks it contains exactly the expected collections.

@@ -81,7 +81,6 @@ test('reEncryptVault reuses the in-memory salt, never reads the file, and asks f
   let written = null;
   let diskReads = 0;
 
-  sandbox.isMultiBookMode = true;
   sandbox.activeBookName = 'Work';
   sandbox.bookHandles = { Work: { key, salt, isEncrypted: true, isUnlocked: true, collections: originalPayload.collections } };
   sandbox.collections = originalPayload.collections;
@@ -107,7 +106,6 @@ test('reEncryptBook refuses to write when the book is locked (no key or salt in 
   const sandbox = loadCryptoModule();
   let wrote = false;
 
-  sandbox.isMultiBookMode = true;
   sandbox.activeBookName = 'Work';
   sandbox.bookHandles = { Work: { key: null, salt: null, isEncrypted: true, isUnlocked: false, collections: {} } };
   sandbox.collections = {};
@@ -126,7 +124,6 @@ test('reEncryptBook saves a non-active book from its own collections', async () 
   const otherCollections = { Other: [{ name: 'Site', attrs: [{ key: 'Password', val: 'x' }] }] };
 
   let written = null;
-  sandbox.isMultiBookMode = true;
   sandbox.activeBookName = 'Active';
   sandbox.bookHandles = { Other: { key, salt, isEncrypted: true, isUnlocked: true, collections: otherCollections } };
   sandbox.collections = { ShouldNotBeSaved: [] };
@@ -182,8 +179,8 @@ test('vault I/O can save and read encrypted bytes through the active book path',
         readFileBin: (pathName) => files.get(pathName) || new Uint8Array()
       }
     },
-    isMultiBookMode: false,
-    _electronVaultPath: '/tmp/vault',
+    activeBookName: 'Work',
+    bookHandles: { Work: { path: '/tmp/vault/Work' } },
     TextEncoder,
     Uint8Array
   };
@@ -200,7 +197,7 @@ test('vault I/O can save and read encrypted bytes through the active book path',
   const loaded = sandbox.bookReadBin('vault.enc');
 
   assert.deepEqual(loaded, bytes);
-  assert.deepEqual(files.get('/tmp/vault/vault.enc'), bytes);
+  assert.deepEqual(files.get('/tmp/vault/Work/vault.enc'), bytes);
 });
 
 test('unlockFailureMessage tells a wrong password apart from file problems', () => {

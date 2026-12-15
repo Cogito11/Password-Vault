@@ -1,9 +1,9 @@
+
 // ═══════════════════════════════
 // VAULT / LOADER
 // Handles opening, scanning, and loading vault folders (Electron only).
-// Supports:
-// - Single-book vaults (one folder of .txt files)
-// - Multi-book vaults (subfolders = separate vaults)
+// A vault folder holds its books as sub-folders: each one is a password book, plain text
+// (a .txt file per collection) or encrypted (vault.enc).
 // ═══════════════════════════════
 
 
@@ -36,35 +36,6 @@ async function tryAutoLoadDefault() {
 	}
 }
 
-// Plain-text folder load 
-// Loads a SINGLE vault folder that contains plain `.txt` files.
-// FLOW:
-// 1. Scan folder via Electron
-// 2. Parse each .txt file
-// 3. Store results in `collections`
-// 4. Build sidebar UI
-async function loadPlainFolder() {
-    isEncryptedVault = false;
-    vaultKey = null;
-
-    // readVaultFiles returns the array directly, not { txtFiles: [...] }
-    var txtFiles = await window.electronAPI.readVaultFiles(_electronVaultPath);
-
-    var results = (txtFiles || []).map(function (f) {
-        return { name: f.name, entries: parseFile(f.text) };
-    });
-
-    results.sort(function (a, b) { return a.name.localeCompare(b.name); });
-
-    collections = {};
-    collList.innerHTML = '';
-    leftHint.style.display = 'none';
-
-    results.forEach(function (r) { collections[r.name] = r.entries; });
-
-    buildSidebar(results);
-}
-
 // Electron path-mode load 
 // Loads the vault folder at vaultPath, then refreshes the Vault Folder section in
 // Settings (which shows whether the folder could be loaded).
@@ -77,12 +48,13 @@ async function loadFromElectronPath(vaultPath) {
 }
 
 // CORE LOADER FUNCTION 
-// Loads a vault from a filesystem path using Electron (Node fs).
-// Determines if Multi-book vault (subfolders), Single-book vault (flat .txt files) or Empty vault
+// Loads a vault from a filesystem path using Electron (Node fs): every sub-folder is a book.
+// A vault with no books yet is fine, it just starts empty. Files sitting directly in the
+// vault folder aren't part of any book and are ignored.
 async function loadVaultFolderContents(vaultPath) {
 	try {
 
-		// Ask Electron to scan folder structure + contents
+		// Ask Electron to scan the folder structure
 		var data = await window.electronAPI.scanVaultStructure(vaultPath);
 
 		// If folder missing or unreadable
@@ -95,125 +67,42 @@ async function loadVaultFolderContents(vaultPath) {
 
 		setNoFolderState(false);
 
-		// MULTI-BOOK MODE
-		if (data.subBooks && data.subBooks.length > 0) 
-		{
-			// Multi-book mode
-			_electronVaultPath = vaultPath;
-			isMultiBookMode = true;
-			bookHandles = {};
+		_electronVaultPath = vaultPath;
+		bookHandles = {};
 
-			// Convert scan results into internal structure
-			var subBooks = data.subBooks.map(function (b) {
-				return { 
-					name: b.name, 
-					path: b.path, 
-					isEncrypted: b.isEncrypted
-				};
-			});
-
-			// Initialize each "book"
-			subBooks.forEach(function (b) {
-				bookHandles[b.name] = {
-					path: b.path,
-					isEncrypted: b.isEncrypted,
-					isUnlocked: false,
-					key: null,
-					collections: {}
-				};
-			});
-
-			// Render multi-book UI
-			enterMultiBookMode(subBooks);
-
-			// Pick up where the last session left off
-			await restoreLastBook();
-
-		// Single Book Mode
-		} 
-		else if (data.subBooks.length === 0 && data.hasTxt && data.hasTxt.length > 0) 
-		{
-			
-			_electronVaultPath = vaultPath;
-			isMultiBookMode = false;
-			isEncryptedVault = false;
-
-			bookHandles = {};
-			bookHandles[data.name] = {
-				path: vaultPath,
-				isEncrypted: false,
-    			isUnlocked: true,
-				key: null,
-				collections: {}
+		// Convert scan results into internal structure
+		var subBooks = data.subBooks.map(function (b) {
+			return { 
+				name: b.name, 
+				path: b.path, 
+				isEncrypted: b.isEncrypted
 			};
+		});
 
-			// Parse all files
-			var txtFiles = await window.electronAPI.readVaultFiles(vaultPath);
-
-			var results = txtFiles.map(function (f) {
-				return { name: f.name, entries: parseFile(f.text) };
-			});
-
-			results.sort(function (a, b) { 
-				return a.name.localeCompare(b.name); 
-			});
-
-			// Store collections
-			collections = {};
-			results.forEach(function (r) { 
-				collections[r.name] = r.entries; 
-			});
-
-			// Build UI
-			buildSidebar(results);
-
-
-			// Update UI label
-
-		// Single Encrypted Book
-		} 
-		else if (data.subBooks.length === 0 && data.hasEnc) 
-		{
-
-			_electronVaultPath = vaultPath;
-			isMultiBookMode = false;
-			isEncryptedVault = true;
-
-			bookHandles = {};
-			bookHandles[data.name] = {
-				path: vaultPath,
-				isEncrypted: true,
+		// Initialize each "book"
+		subBooks.forEach(function (b) {
+			bookHandles[b.name] = {
+				path: b.path,
+				isEncrypted: b.isEncrypted,
 				isUnlocked: false,
 				key: null,
 				collections: {}
 			};
+		});
 
-			// Show the book in the sidebar - collections load after unlock
-			booksPanel.classList.add('visible');
-			booksList.innerHTML = '';
-			addBookBtn(data.name, true);
-			setSelectedBook(data.name);
-			leftHint.style.display = '';
+		// Render the books
+		showVaultBooks(subBooks);
 
-		// Empty Vault
-		} 
-		else 
-		{
+		// Pick up where the last session left off
+		await restoreLastBook();
 
-			// No files or books, treat as empty multi-book container
-			_electronVaultPath = vaultPath;
-			isMultiBookMode = true;
-			bookHandles = {};
-
-			enterMultiBookMode([]);
-		}
 	} catch (err) {
 		showToast('Could not load the vault folder: ' + err.message);
 	}
 }
 
 // Plain book load 
-// Loads a SINGLE book inside a multi-book vault.
+// Loads the files of one plain text book.
 // Only used for NON-encrypted books.
 async function loadPlainBook(bookName) {
 	var info = bookHandles[bookName];

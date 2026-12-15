@@ -26,7 +26,6 @@ async function load() {
     console, crypto: webcrypto, TextEncoder, TextDecoder, Uint8Array, atob, btoa,
     window: { vault },
     bookHandles: {},
-    isMultiBookMode: true,
     activeBookName: 'Work',
     collections: {},
     editingBookName: 'Work',

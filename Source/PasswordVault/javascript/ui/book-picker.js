@@ -33,7 +33,7 @@ function updateBookActions() {
 	if (info) {
 		bookNameEl.textContent = selectedBookName;
 	} else {
-		bookNameEl.textContent = (isMultiBookMode && Object.keys(bookHandles).length === 0) ? 'No books yet' : 'Select a book';
+		bookNameEl.textContent = Object.keys(bookHandles).length === 0 ? 'No books yet' : 'Select a book';
 	}
 
 	// A small padlock on the picker shows whether the book is locked
@@ -83,7 +83,7 @@ function refreshRightEmptyState() {
 		title = '\u201c' + selectedBookName + '\u201d is locked';
 		text = 'Unlock this book to see its collections.';
 		showUnlock = true;
-	} else if (!selectedBookName && isMultiBookMode && _electronVaultPath) {
+	} else if (!selectedBookName && _electronVaultPath) {
 		if (Object.keys(bookHandles).length === 0) {
 			title = 'No password books yet';
 			text = 'Open the book dropdown and choose New to create your first book.';

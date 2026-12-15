@@ -66,13 +66,14 @@ test('describe: empty, vault and unrecognised folders', (t) => {
   fs.mkdirSync(path.join(empty, '.hidden'));
   assert.equal(location.describe(empty).state, 'empty');
 
-  const single = path.join(root, 'single');
-  touch(single, 'Banking.txt');
-  assert.equal(location.describe(single).state, 'vault');
+  // Books are sub-folders: collections or a vault.enc loose in the folder are not part of any book
+  const loose = path.join(root, 'loose');
+  touch(loose, 'Banking.txt');
+  assert.equal(location.describe(loose).state, 'unrecognised');
 
-  const encrypted = path.join(root, 'encrypted');
-  touch(encrypted, 'vault.enc');
-  assert.equal(location.describe(encrypted).state, 'vault');
+  const looseEncrypted = path.join(root, 'loose-encrypted');
+  touch(looseEncrypted, 'vault.enc');
+  assert.equal(location.describe(looseEncrypted).state, 'unrecognised');
 
   const multi = path.join(root, 'multi');
   touch(multi, 'Work', 'vault.enc');

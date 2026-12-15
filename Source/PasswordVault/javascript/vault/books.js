@@ -51,8 +51,6 @@ async function selectBook(bookName, btn, options) {
 	// Abort if book doesn't exist
 	if (!info) return;
 
-	if (!isMultiBookMode && info.isUnlocked) return;
-
 	// If already unlocked OR not encrypted, load immediately
 	if (info.isUnlocked || !info.isEncrypted) {
 		// If not unlocked yet (plain book), load its contents
@@ -81,8 +79,6 @@ function showLockedBook(bookName) {
 
 	activeBookName = null;
 	collections = {};
-	vaultKey = null;
-	isEncryptedVault = false;
 	activeFile = null;
 
 	collList.innerHTML = '';
@@ -95,7 +91,7 @@ function showLockedBook(bookName) {
 	setSelectedBook(bookName);
 
 	// Selecting it counts as the last book used, even if the prompt is dismissed
-	if (isMultiBookMode) saveLastBook(_electronVaultPath, bookName);
+	saveLastBook(_electronVaultPath, bookName);
 }
 
 // After a book is created from the New Book dialog: make it the open book, unlocked if it is
@@ -148,23 +144,19 @@ function activateBook(bookName, btn) {
 	activeBookName = bookName;
 
 	// Remember it so the next launch opens this book again
-	if (isMultiBookMode) saveLastBook(_electronVaultPath, bookName);
+	saveLastBook(_electronVaultPath, bookName);
 
 	var info = bookHandles[bookName];
 
-	// Load book specific data into globals
+	// The book on screen keeps its collections in the global
 	collections = info.collections;
-	vaultKey = info.key;
-	isEncryptedVault = info.isEncrypted;
 
 	// Build sidebar from sorted collection names
 	var results = Object.keys(collections).sort().map(function (k) {
 		return { name: k, entries: collections[k] };
 	});
 
-	// Update header subtitles: which book is selected, and how many
-	// collections it has (buildSidebar doesn't touch these in multi-book
-	// mode, since that branch is single-book-only)
+	// Update header subtitles: which book is selected, and how many collections it has
 	setSelectedBook(bookName);
 	setCollSectionCount(results.length, bookName);
 
@@ -222,8 +214,8 @@ function relockBook(bookName, options) {
 	var meta = document.getElementById('book-meta-' + bookName);
 	if (meta) meta.textContent = 'Encrypted';
 
-	// If this book was on screen (or it is the only book), keep it selected but show it locked
-	if (activeBookName === bookName || selectedBookName === bookName || !isMultiBookMode) {
+	// If this book was on screen, keep it selected but show it locked
+	if (activeBookName === bookName || selectedBookName === bookName) {
 		showLockedBook(bookName);
 	}
 
@@ -299,15 +291,7 @@ async function deleteBook(bookName) {
 		if (btn) btn.remove();
 
 		// Update counts
-		if (isMultiBookMode) 
-		{
-			var remaining = Object.keys(bookHandles).length;
-			setBooksPanelCount(remaining);
-		} 
-		else 
-		{
-			resetVaultState();
-		}
+		setBooksPanelCount(Object.keys(bookHandles).length);
 
 		// Reset UI if deleted book was active
 		if (activeBookName === bookName) {
@@ -315,8 +299,6 @@ async function deleteBook(bookName) {
 
 			activeBookName = null;
 			collections = {};
-			vaultKey = null;
-			isEncryptedVault = false;
 			activeFile = null;
 
 			collList.innerHTML = '';
@@ -350,21 +332,9 @@ async function renameBook(oldName, newName) {
 	requireUnlocked(info, 'renaming it');
 
 	// Direct filesystem rename
-	var basePath = isMultiBookMode
-		? _electronVaultPath
-		: info.path.substring(0, Math.max(info.path.lastIndexOf('/'), info.path.lastIndexOf('\\')));
-	var newPath = window.vault.joinPath(basePath, newName);
+	var newPath = window.vault.joinPath(_electronVaultPath, newName);
 
 	window.vault.rename(info.path, newPath);
-
-	if (!isMultiBookMode) 
-	{
-		// The book IS the vault folder here, so the saved path has to follow the rename
-		// or the next launch would look for the old name
-		_electronVaultPath = newPath;
-		await window.electronAPI.setDefaultPath(newPath);
-		refreshVaultFolderSettings();
-	}
 
 	bookHandles[newName] = info;
 	bookHandles[newName].path = newPath;
@@ -409,11 +379,6 @@ function doChangeBookPassword(bookName, newPassword) {
 async function changeBookPassword(bookName, newPassword) {
 	var info  = bookHandles[bookName];
 	requireEncrypted(info, 'changing its password');
-
-	if (!isMultiBookMode) 
-	{
-        info.collections = collections;
-    }
 
 	// A copy, so that an entry saved meanwhile can't upset the check below. That save
 	// runs after this one, so it isn't lost.
@@ -471,7 +436,6 @@ async function setRecoveryKey(bookName, password, savePath) {
 	requireUnlocked(info, action);
 	var recovery = await createRecoveryKey(bookName);
 	requireUnlocked(info, action);
-	if (!isMultiBookMode) info.collections = collections;
 
 	var packed = await packVault({ collections: info.collections }, password, recovery.publicKey);
 
@@ -507,7 +471,6 @@ async function removeRecoveryKey(bookName, password) {
 
 	if (!(await isBookPassword(bookName, password))) throw new Error('That isn\u2019t this book\u2019s password.');
 	requireUnlocked(info, action);
-	if (!isMultiBookMode) info.collections = collections;
 
 	var packed = await packVault({ collections: info.collections }, password, null);
 	requireUnlocked(info, action);
@@ -525,10 +488,6 @@ function doEncryptBook(bookName, password) {
 async function encryptBook(bookName, password) {
 	var info = bookHandles[bookName];
 	if (info.isEncrypted) throw new Error('This book is already encrypted.');
-
-	if (!isMultiBookMode) {
-        info.collections = collections;
-    }
 
 	// Ensure data is loaded
 	if (!info.isUnlocked) await loadPlainBook(bookName);
@@ -567,13 +526,6 @@ async function encryptBook(bookName, password) {
 	if (btn) {
 		var meta = btn.querySelector('.book-meta');
 		if (meta) meta.textContent = cnt + ' collection' + (cnt !== 1 ? 's' : '') + ' \xb7 encrypted';
-	}
-
-	// Sync active state
-	if (activeBookName === bookName || !isMultiBookMode) 
-	{
-		isEncryptedVault = true;
-		vaultKey = info.key;
 	}
 
 	// The Lock button appears for a book that is now encrypted
@@ -619,25 +571,8 @@ async function decryptBook(bookName) {
 		if (meta) meta.textContent = cnt + ' collection' + (cnt !== 1 ? 's' : '') + ' \xb7 plain text';
 	}
 
-	// Sync active state
-	if (activeBookName === bookName || !isMultiBookMode) 
-	{
-		isEncryptedVault = false;
-		vaultKey = null;
-	}
-
 	// There is nothing to lock any more
 	updateBookActions();
-
-	if (!isMultiBookMode)
-	{
-		info.isUnlocked  = true;
-		info.isEncrypted = false;
-		var results = Object.keys(collections).sort().map(function (k) {
-			return { name: k, entries: collections[k] };
-		});
-		buildSidebar(results);
-	}
 
 	showToast('"' + bookName + '" decrypted');
 

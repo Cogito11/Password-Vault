@@ -264,33 +264,20 @@ app.whenReady().then(() => {
   ipcMain.handle('scan-vault-structure', async (event, vaultPath) => {
     if (!vaultPath || !fs.existsSync(vaultPath)) return null;
 
-    const name = path.basename(vaultPath);
     const entries = fs.readdirSync(vaultPath, { withFileTypes: true });
 
+    // Every sub-folder is a book. Files directly in the vault folder aren't part of any book.
     const subBooks = [];
-    const hasTxt = [];
-    let hasEnc = false;
 
     for (const entry of entries) {
-      if (entry.isDirectory()) 
-      {
-        if (isIgnoredFolder(entry.name)) continue;
+      if (!entry.isDirectory() || isIgnoredFolder(entry.name)) continue;
 
-        const bookPath = path.join(vaultPath, entry.name);
-        const isEncrypted = fs.existsSync(path.join(bookPath, 'vault.enc'));
-        subBooks.push({ name: entry.name, path: bookPath, isEncrypted });
-      } 
-      else if (entry.isFile() && entry.name.toLowerCase().endsWith('.txt')) 
-      {
-        hasTxt.push(entry.name);
-      } 
-      else if (entry.isFile() && entry.name.toLowerCase().endsWith('.enc')) 
-      {
-        hasEnc = true;
-      }
+      const bookPath = path.join(vaultPath, entry.name);
+      const isEncrypted = fs.existsSync(path.join(bookPath, 'vault.enc'));
+      subBooks.push({ name: entry.name, path: bookPath, isEncrypted });
     }
 
-    return { name, path: vaultPath, subBooks, hasTxt, hasEnc };
+    return { path: vaultPath, subBooks };
   });
 
   // On-demand file read — only called when user opens a book/collection
@@ -307,20 +294,6 @@ app.whenReady().then(() => {
     return txtFiles;
   });
 
-  // On-demand single-book flat .txt read (for single-book vaults)
-  ipcMain.handle('read-vault-files', async (event, vaultPath) => {
-    const entries  = await fs.promises.readdir(vaultPath, { withFileTypes: true });
-    const txtFiles = await Promise.all(
-      entries
-        .filter(e => e.isFile() && e.name.toLowerCase().endsWith('.txt'))
-        .map(async e => ({
-          name: e.name,
-          text: await fs.promises.readFile(path.join(vaultPath, e.name), 'utf8')
-        }))
-    );
-    return txtFiles;
-  });
-  
   setupTray();
   createWindow();
 });

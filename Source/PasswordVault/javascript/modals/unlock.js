@@ -1,13 +1,12 @@
 // MODALS / UNLOCK - vault unlock modal
-// Handles both single-book and multi-book unlock flows.
+// Asks for a book's password and opens it.
 
 // Show/Hide toggle for the password field
 wirePwToggle(vaultUnlockPw);
 
 // Open the vault-unlock modal, pre-filling the book name label.
 function openVaultUnlockModal(bookName) {
-	// bookName is null in single-book mode
-	vaultUnlockBookName.textContent = (bookName !== null) ? bookName : vaultName();
+	vaultUnlockBookName.textContent = bookName;
 
 	vaultUnlockPw.value = '';
 	vaultUnlockError.style.display = 'none';
@@ -22,7 +21,7 @@ function openVaultUnlockModal(bookName) {
 }
 
 function vaultEncPath(bookName) {
-	return window.vault.joinPath(isMultiBookMode ? bookHandles[bookName].path : _electronVaultPath, 'vault.enc');
+	return window.vault.joinPath(bookHandles[bookName].path, 'vault.enc');
 }
 
 // Only a book that has a recovery key offers to open with one
@@ -71,68 +70,34 @@ async function unlockBookWithPassword(bookName, pw, options) {
 		var opened = options && typeof options.recovery === 'string'
 			? await openVaultWithRecovery(buf, options.recovery)
 			: await openVault(buf, pw);
-		var key = opened.key;
 
 		stage = 'parse';
 		var payload = JSON.parse(new TextDecoder().decode(opened.plain));
 
 		vaultUnlockOverlay.classList.remove('open');
 
-		if (isMultiBookMode) 
+		var info = bookHandles[bookName];
+		setBookKey(info, opened);
+		info.collections = payload.collections || {};
+		info.isUnlocked = true;
+
+		var meta = document.getElementById('book-meta-' + bookName);
+		if (meta) 
 		{
-			var info = bookHandles[bookName];
-			setBookKey(info, opened);
-			info.collections = payload.collections || {};
-			info.isUnlocked = true;
-
-			var meta = document.getElementById('book-meta-' + bookName);
-			if (meta) 
-			{
-				var cnt = Object.keys(info.collections).length;
-				meta.textContent = cnt + ' collection' + (cnt !== 1 ? 's' : '') + ' \xb7 encrypted';
-			}
-
-			var bookBtn = findByData(booksList, 'book', bookName);
-			if (bookBtn) 
-			{
-				var lk = bookBtn.querySelector('.book-lock');
-				if (lk) lk.remove();
-			}
-
-			activateBook(bookName, bookBtn);
-			if (!quiet) showToast(bookName + ' unlocked');
-			unlockingBookName = null;
-
-		} 
-		else 
-		{
-			// Single-book mode
-			vaultKey = key;
-			isEncryptedVault = true;
-			collections = payload.collections || {};
-
-			var info = bookHandles[vaultName()];
-			if (info) 
-			{
-				setBookKey(info, opened);
-				info.collections = collections;
-				info.isUnlocked = true;
-
-				var bookBtn = findByData(booksList, 'book', vaultName());
-				if (bookBtn) 
-				{
-					var lk = bookBtn.querySelector('.book-lock');
-					if (lk) lk.remove();
-				}
-			}
-
-			var results = Object.keys(collections).sort().map(function (k) {
-				return { name: k, entries: collections[k] };
-			});
-
-			buildSidebar(results);
-			if (!quiet) showToast(vaultName() + ' unlocked');
+			var cnt = Object.keys(info.collections).length;
+			meta.textContent = cnt + ' collection' + (cnt !== 1 ? 's' : '') + ' \xb7 encrypted';
 		}
+
+		var bookBtn = findByData(booksList, 'book', bookName);
+		if (bookBtn) 
+		{
+			var lk = bookBtn.querySelector('.book-lock');
+			if (lk) lk.remove();
+		}
+
+		activateBook(bookName, bookBtn);
+		if (!quiet) showToast(bookName + ' unlocked');
+		unlockingBookName = null;
 		
 	} catch (err) {
 		err.stage = err.stage || stage;
@@ -166,7 +131,7 @@ async function attemptUnlock(recoveryText) {
 		// Mention the backup copy if there is one
 		var hasBackup = false;
 		try {
-			var folder = isMultiBookMode && bookHandles[bookName] ? bookHandles[bookName].path : _electronVaultPath;
+			var folder = bookHandles[bookName] ? bookHandles[bookName].path : null;
 			hasBackup = !!folder && window.vault.exists(window.vault.joinPath(folder, 'vault.enc.bak'));
 		} catch (_) { /* can't tell, so don't mention it */ }
 
