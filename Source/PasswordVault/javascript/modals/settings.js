@@ -5,6 +5,8 @@
 
 (function () {
 	var settingsBtn = document.getElementById('settingsBtn');
+	var upgradeBtn = document.getElementById('upgradeBtn');
+	var upgradeGuide = document.getElementById('upgradeGuide');
 	var settingsView = document.getElementById('settingsView');
 	var colRight = settingsView ? settingsView.parentElement : null;
 	var settingsSaved = document.getElementById('settingsSaved');
@@ -234,6 +236,13 @@
 	if (settingsBtn) settingsBtn.addEventListener('click', function () {
 		if (isSettingsOpen()) closeSettingsView();
 		else openSettingsView();
+	});
+
+	upgradeBtn.addEventListener('click', async function () {
+		await openSettingsView();
+		upgradeGuide.focus({ preventScroll: true });
+		// If the guide is taller than the viewport, always start at its heading.
+		upgradeGuide.scrollIntoView({ block: upgradeGuide.offsetHeight >= settingsView.clientHeight ? 'start' : 'nearest' });
 	});
 
 	// Length: the number follows the slider while dragging, the value is saved

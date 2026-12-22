@@ -87,24 +87,16 @@ Windows and Linux builds are 64-bit (Intel/AMD).
 
 ## Updating
 
-Open **Settings** and click **Check for update**. If there is a newer version, click **Download**, then
-**Restart to update**. There is no installer to download by hand, and your vault files are never
-touched. Restarting locks any unlocked books again.
+**1.4.1 is the last Electron release of Password Vault.** The Rust version requires a manual install.
+Select **Upgrade guide** beside the Settings button to see these steps in the app.
 
-Nothing happens on its own. Password Vault never checks for updates in the background, never downloads
-one until you click, and never installs one until you choose to restart. An update you downloaded but
-didn't install is left alone when you close the app.
+1. Check the [Password Vault website](https://cogito11.github.io/Password-Vault/#download) for the Rust version. Wait until it’s available for your system before uninstalling.
+2. Note your vault folder’s location in **Settings > Vault Folder**.
+3. Quit Password Vault and uninstall the app. If it’s running in the system tray, right-click the tray icon and choose **Close Password Vault** first. Keep your vault folder.
+4. Return to the website, download the latest version for your system and install it.
+5. When the new app asks you to set up your vault folder, choose **Use an Existing Folder** and select the folder you noted in step 2.
 
-| Your install | Updates inside the app? |
-| --- | --- |
-| Windows installer | Yes |
-| Linux AppImage | Yes |
-| Linux .deb | Yes (still in beta; asks for your password) |
-| Windows portable | No. **Settings** links to the download page. |
-| macOS | Not yet. **Settings** links to the download page. |
-
-Versions released before this feature can't update themselves. Install a newer version once the usual
-way, and from then on you can update inside the app.
+**Settings > Check for update** still checks GitHub on request and links to the download page when a newer release is available.
 
 ## How your data is stored
 
@@ -160,8 +152,8 @@ Changing the password makes a new data key.
 
 - **Keys stay in memory.** An encryption key exists only while a book is unlocked. Locking removes it, along with any decrypted data on screen.
 - **Closing the window doesn't lock your books** while **Close to system tray** is on (the default). Use **Lock All Books**, turn on auto-lock, or quit from the tray menu.
-- **Your vault never leaves your computer.** Password Vault doesn't send vault data anywhere. The only connection it makes is to GitHub, when you ask it to check for or download an update.
-- **Updates aren't code-signed yet.** Each download is checked against the checksum published with its release, but that checksum comes from the same place as the download.
+- **Your vault never leaves your computer.** Password Vault doesn't send vault data anywhere. The only connection it makes is to GitHub, when you ask it to check for an update.
+- **Electron builds aren't code-signed.** Download them from the project's website or GitHub releases page.
 - **Saving is crash-safe.** Files are written so a crash or power cut can't leave one half-written. An encrypted book keeps its previous version as `vault.enc.bak`, which is removed if you change the password or recovery file, or decrypt the book.
 - **One copy at a time.** Only one copy of Password Vault can run, so two copies can't overwrite each other's changes.
 - **Auto-lock and clipboard clearing are optional.** Both are in **Settings** and are off by default.
@@ -196,8 +188,7 @@ For maintainers.
 4. If GitHub creates the release as a draft, publish it. Installed copies only see published releases,
    and only offer a version higher than the one they're running.
 
-In-place updates on macOS need Apple code signing, which the builds don't have yet. Once they do, set
-`MAC_IN_PLACE_UPDATES` to `true` in `Source/updater.js`.
+Version 1.4.1 uses the website update path on all platforms so users can switch to the Rust build.
 
 ## License
 

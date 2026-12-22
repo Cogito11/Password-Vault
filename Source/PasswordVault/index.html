@@ -116,6 +116,10 @@
         <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
         Saved
       </span>
+      <button type="button" class="settings-action-btn primary upgrade-btn" id="upgradeBtn" aria-controls="upgradeGuide" title="How to upgrade to the Rust version">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 16V8m-4 4 4-4 4 4"/></svg>
+        Upgrade guide
+      </button>
       <button class="settings-btn" id="settingsBtn" title="Open settings" aria-label="Open settings" aria-pressed="false">
         <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <circle cx="12" cy="12" r="3"></circle>
@@ -217,6 +221,18 @@
                 </span>
               </div>
             </div>
+
+            <section class="upgrade-guide" id="upgradeGuide" aria-labelledby="upgradeTitle" tabindex="-1">
+              <h2 class="settings-info-title" id="upgradeTitle">Password Vault is moving to Rust</h2>
+              <p>1.4.1 is the final Electron release. The Rust version requires a manual install.</p>
+              <ol>
+                <li>Wait until the <a href="https://cogito11.github.io/Password-Vault/#download" data-external-link="https://cogito11.github.io/Password-Vault/#download">Password Vault website</a> lists the Rust version (1.4.2 or newer) for your system.</li>
+                <li>Note the location shown under <strong>Vault Folder</strong> below.</li>
+                <li>Quit and uninstall Password Vault. <strong>Keep your vault folder.</strong></li>
+                <li>Download the latest version for your system from the website and install it.</li>
+                <li>When the new app asks you to set up your vault folder, choose <strong>Use an Existing Folder</strong> and select the folder you noted in step 2.</li>
+              </ol>
+            </section>
 
             <div class="settings-actions">
               <a class="settings-action-btn" href="https://github.com/Cogito11/Password-Vault" data-external-link="https://github.com/Cogito11/Password-Vault">

@@ -216,7 +216,7 @@ body {
   border-bottom: 1px solid var(--topbar-border);
 }
 .sidebar-brand { justify-content: space-between; padding: 0 16px 0 20px; }
-.app-bar { padding: 0 20px; }
+.app-bar { padding: 0 20px; container-type: inline-size; }
 
 .brand {
   display: flex;
@@ -1637,6 +1637,29 @@ body.reordering-attr * { cursor: grabbing !important; }
 }
 .settings-saved.show { opacity: 1; }
 .settings-saved svg { width: 12px; height: 12px; stroke: var(--amber); }
+.col-right:not(.settings-open) .settings-saved { display: none; }
+
+.upgrade-btn { flex-shrink: 0; }
+.upgrade-guide {
+  scroll-margin-block: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--accent-soft);
+  border-radius: 10px;
+  background: var(--amber-dim);
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.upgrade-guide:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+.upgrade-guide p { margin-top: 4px; }
+.upgrade-guide ol { margin-top: 10px; padding-left: 20px; }
+.upgrade-guide li + li { margin-top: 5px; }
+.upgrade-guide li::marker { color: var(--amber); font-family: var(--mono); }
+.upgrade-guide a { color: inherit; text-decoration-color: var(--amber); text-underline-offset: 3px; }
+.upgrade-guide a:hover { color: var(--amber); }
+@media (max-height: 400px) {
+  .upgrade-guide { padding-block: 10px; scroll-margin-block: 8px; }
+}
 
 .settings-actions {
   display: flex;
@@ -1733,6 +1756,9 @@ body.reordering-attr * { cursor: grabbing !important; }
   height: 14px;
   stroke: currentColor;
   flex-shrink: 0;
+}
+@container (max-width: 400px) {
+  .settings-open .upgrade-btn svg { display: none; }
 }
 .settings-action-btn .ico-check { display: none; }
 .settings-action-btn[data-state="current"] .ico-check { display: block; }

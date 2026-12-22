@@ -22,12 +22,12 @@ function makeWindow(destroyed = false) {
   return win;
 }
 
-function setup({ isPackaged = true, platform = 'win32', env = {}, existsSync = () => false, autoUpdater = fakeAutoUpdater(), loadFails = false } = {}) {
+function setup({ version = '1.3.5', isPackaged = true, platform = 'win32', env = {}, existsSync = () => false, autoUpdater = fakeAutoUpdater(), loadFails = false } = {}) {
   const windows = [makeWindow(), makeWindow(), makeWindow(true)];
   const logs = [];
   let loads = 0;
   const updater = createUpdater({
-    app: { isPackaged, getVersion: () => '1.3.5' },
+    app: { isPackaged, getVersion: () => version },
     BrowserWindow: { getAllWindows: () => windows },
     loadAutoUpdater: () => { loads += 1; if (loadFails) throw new Error('module missing'); return autoUpdater; },
     platform,
@@ -44,6 +44,13 @@ const offerUpdate = (au, version = '1.4.0') => { au.checkForUpdates = async () =
 const finishDownload = (au, version = '1.4.0') => { au.downloadUpdate = async () => { au.calls.download += 1; au.emit('download-progress', { percent: 41.7 }); au.emit('update-downloaded', { version }); return []; }; };
 
 // ── Which installs can update themselves ────────────────────────────
+
+test('the final Electron release uses website updates even on an installed Windows build', () => {
+  const { updater, loads } = setup({ version: require('../package.json').version });
+  assert.equal(updater.getState().supported, false);
+  assert.equal(updater.getState().reason, 'rust-migration');
+  assert.equal(loads(), 0);
+});
 
 test('detectSupport: a development run never updates itself', () => {
   assert.deepEqual(detectSupport({ isPackaged: false, platform: 'win32', env: {} }), { supported: false, reason: 'dev' });

@@ -83,7 +83,11 @@ function createUpdater({
   existsSync,
   log = () => {},
 }) {
-  const support = detectSupport({ isPackaged: app.isPackaged, platform, env, resourcesPath, existsSync });
+  const currentVersion = app.getVersion();
+  // The last Electron release can check GitHub, but the Rust build needs a manual install.
+  const support = currentVersion === '1.4.1'
+    ? { supported: false, reason: 'rust-migration' }
+    : detectSupport({ isPackaged: app.isPackaged, platform, env, resourcesPath, existsSync });
 
   // status: unsupported | idle | checking | current | available | downloading | downloaded | error
   // error:  null, or { phase: 'check' | 'download' | 'install', message }
@@ -91,7 +95,7 @@ function createUpdater({
     supported: support.supported,
     reason: support.reason || null,
     status: support.supported ? 'idle' : 'unsupported',
-    currentVersion: app.getVersion(),
+    currentVersion,
     version: null,
     percent: null,
     error: null,
